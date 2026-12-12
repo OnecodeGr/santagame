@@ -14,6 +14,7 @@ const HW = 15; // santa half width
 const SH = 58; // santa height
 const ROCKET_Y = 175;
 const MAX_LIVES = 5;
+const START_GIFTS = 4; // every level starts with gifts in the sack, so the first chimneys can be served
 const GIFT_COLORS = [['#e53935', '#ffd54f'], ['#1e88e5', '#ffffff'], ['#43a047', '#ffd54f'], ['#8e24aa', '#ffd54f'], ['#fdd835', '#e53935']];
 const LOGO = new Image();
 LOGO.src = '/brand/onecode-logo.svg';
@@ -241,7 +242,7 @@ export class Game {
     const r0 = this.L.roofs[0];
     this.s = { x: 0, y: r0.y, px: 0, py: r0.y, vy: 0, onGround: true, jumps: 0, coyote: 0, buffer: 0, glide: 0, gliding: false, invuln: 0, scale: 1, rocket: false };
     this.effects = {};
-    this.sack = 0;
+    this.sack = START_GIFTS;
     this.parts = [];
     this.floaters = [];
     this.toast = null;
