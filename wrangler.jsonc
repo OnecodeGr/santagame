@@ -14,8 +14,8 @@
     {
       "binding": "DB",
       "database_name": "santa-claws",
-      // Replace with the id printed by: npx wrangler d1 create santa-claws
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      // ONECODE Support account, EEUR
+      "database_id": "231f01f1-6589-4aa0-a218-4c7f10668833"
     }
   ],
   "observability": { "enabled": true }

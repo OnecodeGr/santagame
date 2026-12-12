@@ -38,10 +38,9 @@ npm run dev          # http://localhost:8787
 
 ## Deploy to Cloudflare
 1. Log in (the account that owns the `onecode.win` zone): `npx wrangler login`
-2. Create the database: `npx wrangler d1 create santa-claws`, then paste the printed `database_id` into `wrangler.jsonc`.
-3. Create the tables: `npm run db:init:remote`
-4. Set the score-signing secret (any long random string): `npx wrangler secret put SCORE_SECRET`
-5. Deploy: `npm run deploy`. Wrangler attaches the custom domain `santanight.onecode.win` (the `onecode.win` zone must be in the same Cloudflare account).
+2. The D1 database `santa-claws` already exists in the ONECODE Support account with its tables, and its id is in `wrangler.jsonc`. (For a fresh account: `npx wrangler d1 create santa-claws`, put the id in `wrangler.jsonc`, then `npm run db:init:remote`.)
+3. Set the score-signing secret (any long random string): `npx wrangler secret put SCORE_SECRET`
+4. Deploy: `npm run deploy`. Wrangler attaches the custom domain `santanight.onecode.win` (the `onecode.win` zone must be in the same Cloudflare account).
 
 ## Anti-cheat (light)
 Each run gets an HMAC-signed token from `/api/run`. A score is accepted only with a valid token, once per run, if it is plausible for the elapsed time, and within a per-IP rate limit. Names are sanitized and run through a small Greek/English profanity filter. This is enough for a holiday game, but it is not a guarantee.
