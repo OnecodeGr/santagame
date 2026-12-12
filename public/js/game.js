@@ -16,8 +16,6 @@ const ROCKET_Y = 175;
 const MAX_LIVES = 5;
 const START_GIFTS = 4; // every level starts with gifts in the sack, so the first chimneys can be served
 const GIFT_COLORS = [['#e53935', '#ffd54f'], ['#1e88e5', '#ffffff'], ['#43a047', '#ffd54f'], ['#8e24aa', '#ffd54f'], ['#fdd835', '#e53935']];
-const LOGO = new Image();
-LOGO.src = '/brand/onecode-logo.svg';
 const LIGHT_COLORS = ['#ff4d4d', '#ffd84d', '#4dff88', '#4dc3ff', '#ff7ae0'];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -56,7 +54,7 @@ export function genLevel(def, idx, ny) {
   const R = (a, b) => a + rng() * (b - a);
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
   const pal = def.theme;
-  const roofs = [], obstacles = [], pickups = [], flyers = [], chimneys = [], signs = [];
+  const roofs = [], obstacles = [], pickups = [], flyers = [], chimneys = [];
   const mkRoof = (x, w, y) => ({ x, w, y, color: pick(pal.walls), seed: Math.floor(rng() * 1e9), lights: rng() < 0.65 });
 
   let x = -600;
@@ -115,8 +113,8 @@ export function genLevel(def, idx, ny) {
     };
 
     if (!r.final && r.w > 650 && ++signCount % 3 === 2) {
-      const cx = place(95);
-      if (cx !== null) signs.push({ x: cx, y: r.y });
+      // Former billboard spot: still reserved so every level keeps the same layout.
+      place(95);
     }
     const nCh = r.w > 800 ? (rng() < 0.5 ? 2 : 1) : rng() < 0.75 ? 1 : 0;
     for (let k = 0; k < nCh; k++) {
@@ -172,7 +170,7 @@ export function genLevel(def, idx, ny) {
   obstacles.sort((a, b) => a.x - b.x);
   chimneys.sort((a, b) => a.x - b.x);
   pickups.sort((a, b) => a.x - b.x);
-  return { roofs, obstacles, pickups, flyers, chimneys, signs, finishX, finishY: fin.y };
+  return { roofs, obstacles, pickups, flyers, chimneys, finishX, finishY: fin.y };
 }
 
 // ---------------------------------------------------------------------------
@@ -1172,7 +1170,6 @@ export class Game {
       if (r.x + r.w < x0 || r.x > x1) continue;
       this.drawRoof(ctx, r, th);
     }
-    for (const sg of L.signs) if (sg.x > x0 - 100 && sg.x < x1 + 100) this.drawSign(ctx, sg);
     this.drawFinish(ctx);
     for (const c of L.chimneys) if (c.x > x0 && c.x < x1) this.drawChimney(ctx, c);
     for (const o of L.obstacles) {
@@ -1319,38 +1316,6 @@ export class Game {
       ctx.beginPath(); ctx.moveTo(c.x - 8, y - 34 + b); ctx.lineTo(c.x + 8, y - 34 + b); ctx.lineTo(c.x, y - 22 + b); ctx.fill();
       ctx.globalAlpha = 1;
     }
-  }
-
-  drawSign(ctx, sg) {
-    const x = sg.x, y = sg.y;
-    ctx.fillStyle = '#2a2a35';
-    ctx.fillRect(x - 58, y - 70, 5, 70);
-    ctx.fillRect(x + 53, y - 70, 5, 70);
-    const flick = Math.sin(this.time * 13 + x) > 0.96 ? 0.35 : 1;
-    ctx.fillStyle = '#0c0f1e';
-    ctx.fillRect(x - 82, y - 142, 164, 76);
-    ctx.save();
-    ctx.globalAlpha = flick;
-    ctx.strokeStyle = '#ff6ba4';
-    ctx.lineWidth = 3;
-    ctx.shadowColor = '#cc3675';
-    ctx.shadowBlur = 14;
-    ctx.strokeRect(x - 78, y - 138, 156, 68);
-    ctx.textAlign = 'center';
-    if (LOGO.complete && LOGO.naturalWidth) {
-      ctx.shadowColor = 'rgba(255,255,255,0.6)';
-      ctx.shadowBlur = 8;
-      ctx.drawImage(LOGO, x - 62, y - 126, 124, 21.8);
-    } else {
-      ctx.font = '800 26px Manrope, system-ui, sans-serif';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('onecode', x, y - 104);
-    }
-    ctx.shadowColor = '#cc3675';
-    ctx.fillStyle = '#fab4d4';
-    ctx.font = '700 13px Manrope, system-ui, sans-serif';
-    ctx.fillText(this.ny ? t('signNy', { y: nyYear() }) : t('signXmas'), x, y - 80);
-    ctx.restore();
   }
 
   drawFinish(ctx) {

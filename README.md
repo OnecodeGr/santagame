@@ -57,6 +57,6 @@ Each run gets an HMAC-signed token from `/api/run`. A score is accepted only wit
 Music starts on the first tap (browsers block autoplay), fades between screens, pauses with the game, and continues the in-game track where it left off after each level-clear screen. The sound button mutes music and effects together. Track mapping lives in `TRACKS` / `PLAYLISTS` at the top of `public/js/audio.js`.
 
 ## Customising
-- Branding follows onecode.gr: Manrope typeface, primary `#CC3675` (hover `#B5336D`, light `#FF6BA4`), navy `#19162E`, 8px button radius. All defined as CSS variables at the top of `public/css/style.css`. The rooftop neon signs draw `brand/onecode-logo.svg` (`drawSign()` in `game.js`).
+- Branding follows onecode.gr: Manrope typeface, primary `#CC3675` (hover `#B5336D`, light `#FF6BA4`), navy `#19162E`, 8px button radius. All defined as CSS variables at the top of `public/css/style.css`.
 - Links point to https://onecode.gr.
 - Text: `public/js/i18n.js`. Difficulty: `public/js/data.js` (`LEVELS`).
