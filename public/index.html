@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Santa Claws: Night Shift · OneCode</title>
+  <meta name="description" content="Santa Claws: Night Shift — το χριστουγεννιάτικο παιχνίδι της OneCode. Τρέξε στις ταράτσες, μοίρασε δώρα, μπες στην κατάταξη!" />
+  <meta name="theme-color" content="#19162e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta property="og:title" content="Santa Claws: Night Shift · OneCode" />
+  <meta property="og:description" content="Φρέντο, τσίπουρο, μελομακάρονα και 12 πίστες στις ταράτσες της Ελλάδας. Μπορείς να μπεις στο top 10;" />
+  <meta property="og:url" content="https://santanight.onecode.win/" />
+  <meta property="og:image" content="https://santanight.onecode.win/icons/og.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon.svg" />
+  <link rel="preload" href="/fonts/Manrope-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/Manrope-Bold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <canvas id="game" aria-label="Santa Claws: Night Shift"></canvas>
+
+  <div id="hud">
+    <button id="btnPause" class="icon-btn" aria-label="Pause">❚❚</button>
+  </div>
+  <div id="rotateHint" data-i18n="rotate"></div>
+
+  <!-- MENU -->
+  <section id="menu" class="screen active">
+    <div class="panel menu-panel">
+      <a class="brand" id="brandTop" href="https://onecode.gr" target="_blank" rel="noopener">
+        <img src="/brand/onecode-logo.svg" alt="OneCode" class="logo mid" />
+        <span data-i18n="presents"></span>
+      </a>
+      <h1 class="title">
+        <span class="t1">Santa Claws</span>
+        <span class="t2" data-i18n="subtitle"></span>
+      </h1>
+      <div id="seasonBanner" class="banner"></div>
+      <div id="countdown" class="countdown hidden"></div>
+      <button class="btn primary big" id="btnPlay" data-i18n="play"></button>
+      <div class="row">
+        <button class="btn" id="btnLevels" data-i18n="levels"></button>
+        <button class="btn" id="btnBoard" data-i18n="leaderboard"></button>
+      </div>
+      <button class="btn ghost" id="btnHowto" data-i18n="howto"></button>
+      <div class="toggles">
+        <button class="chip" id="btnLang">EN</button>
+        <button class="chip" id="btnMode"></button>
+        <button class="chip" id="btnMute"></button>
+      </div>
+    </div>
+    <footer class="foot">
+      <a href="https://onecode.gr" target="_blank" rel="noopener">© <span id="year"></span> OneCode</a> · <span data-i18n="footer"></span>
+    </footer>
+  </section>
+
+  <!-- HOW TO -->
+  <section id="howto" class="screen">
+    <div class="panel wide scroll">
+      <h2 data-i18n="ctrlTitle"></h2>
+      <ul class="controls">
+        <li>👆 <span data-i18n="ctrlTap"></span></li>
+        <li>👆👆 <span data-i18n="ctrlDouble"></span></li>
+        <li>✋ <span data-i18n="ctrlHold"></span></li>
+        <li>🏠 <span data-i18n="ctrlChimney"></span></li>
+        <li>🐈‍⬛ <span data-i18n="ctrlStomp"></span></li>
+        <li>🛷 <span data-i18n="ctrlGoal"></span></li>
+      </ul>
+      <h2 data-i18n="goodItems"></h2>
+      <div class="pu-grid" id="puGood"></div>
+      <h2 data-i18n="badItems"></h2>
+      <div class="pu-grid" id="puBad"></div>
+      <button class="btn" data-back data-i18n="back"></button>
+    </div>
+  </section>
+
+  <!-- LEVELS -->
+  <section id="levels" class="screen">
+    <div class="panel wide">
+      <h2 data-i18n="levels"></h2>
+      <p class="note" data-i18n="practice"></p>
+      <div class="level-grid" id="levelGrid"></div>
+      <button class="btn" data-back data-i18n="back"></button>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="board" class="screen">
+    <div class="panel wide">
+      <h2><span data-i18n="leaderboard"></span> <small id="boardSeason"></small></h2>
+      <div class="tabs">
+        <button class="tab active" data-scope="all" data-i18n="allTime"></button>
+        <button class="tab" data-scope="today" data-i18n="today"></button>
+      </div>
+      <p class="note hidden" id="boardOffline" data-i18n="offline"></p>
+      <ol class="board-list" id="boardList"></ol>
+      <button class="btn" data-back data-i18n="back"></button>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section id="pause" class="screen dim">
+    <div class="panel">
+      <h2 data-i18n="paused"></h2>
+      <button class="btn primary" id="btnResume" data-i18n="resume"></button>
+      <button class="btn" id="btnMute2"></button>
+      <button class="btn ghost" id="btnQuit" data-i18n="quit"></button>
+    </div>
+  </section>
+
+  <!-- LEVEL CLEAR -->
+  <section id="levelclear" class="screen dim">
+    <div class="panel">
+      <h2 data-i18n="levelClear"></h2>
+      <p class="sub" id="lcName"></p>
+      <table class="stats" id="lcStats"></table>
+      <p class="next-tag" id="lcNext"></p>
+      <button class="btn primary big" id="btnNext"></button>
+    </div>
+  </section>
+
+  <!-- GAME OVER -->
+  <section id="gameover" class="screen dim">
+    <div class="panel">
+      <h2 id="goTitle"></h2>
+      <p class="sub" id="goSub"></p>
+      <div class="big-score" id="goScore"></div>
+      <p class="sub small" id="goMeta"></p>
+      <p class="badge hidden" id="goBest" data-i18n="newBest"></p>
+      <form id="submitForm" class="submit-form" autocomplete="off">
+        <input id="nameInput" maxlength="18" data-i18n-ph="yourName" enterkeyhint="send" />
+        <button class="btn primary" type="submit" id="btnSubmit" data-i18n="submit"></button>
+      </form>
+      <p class="note" id="submitMsg"></p>
+      <div class="row">
+        <button class="btn" id="btnShare" data-i18n="share"></button>
+        <button class="btn" id="btnGoBoard" data-i18n="leaderboard"></button>
+      </div>
+      <button class="btn primary" id="btnAgain" data-i18n="again"></button>
+      <button class="btn ghost" id="btnMenu" data-i18n="menu"></button>
+      <p class="brand-end"><img src="/brand/onecode-logo.svg" alt="OneCode" class="logo small" /> <span data-i18n="footer"></span></p>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

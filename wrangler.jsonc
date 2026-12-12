@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "santa-claws-night-shift",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // the Worker adds Range support for the soundtrack (see serveRanged in src/worker.js)
+    "run_worker_first": ["/audio/*"]
+  },
+  "routes": [
+    { "pattern": "santanight.onecode.win", "custom_domain": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "santa-claws",
+      // ONECODE Support account, EEUR
+      "database_id": "231f01f1-6589-4aa0-a218-4c7f10668833"
+    }
+  ],
+  "observability": { "enabled": true }
+}
