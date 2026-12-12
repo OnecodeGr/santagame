@@ -27,9 +27,42 @@ export default {
         return json({ error: 'server' }, 500);
       }
     }
+    if (url.pathname.startsWith('/audio/')) return serveRanged(request, env);
     return env.ASSETS.fetch(request);
   },
 };
+
+// Static assets don't answer Range requests, but Safari needs them to play media at all
+// and other browsers need them to seek/loop. Serve the soundtrack with byte ranges.
+async function serveRanged(request, env) {
+  const range = request.headers.get('range');
+  const res = await env.ASSETS.fetch(new Request(request.url, { method: request.method === 'HEAD' ? 'HEAD' : 'GET' }));
+  const headers = new Headers(res.headers);
+  headers.set('accept-ranges', 'bytes');
+  if (!range || res.status !== 200 || request.method === 'HEAD') {
+    return new Response(res.body, { status: res.status, headers });
+  }
+  const buf = await res.arrayBuffer();
+  const size = buf.byteLength;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  let start;
+  let end;
+  if (m && m[1] === '' && m[2] !== '') {
+    start = Math.max(0, size - Number(m[2]));
+    end = size - 1;
+  } else if (m && m[1] !== '') {
+    start = Number(m[1]);
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (start === undefined || start > end || start >= size) {
+    headers.set('content-range', `bytes */${size}`);
+    headers.delete('content-length');
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set('content-range', `bytes ${start}-${end}/${size}`);
+  headers.set('content-length', String(end - start + 1));
+  return new Response(buf.slice(start, end + 1), { status: 206, headers });
+}
 
 async function handleApi(request, env, url) {
   const path = url.pathname;
