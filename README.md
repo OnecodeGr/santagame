@@ -1,7 +1,7 @@
 # 🎅 Santa Claws: Night Shift — by OneCode
 
 A Christmas & New Year rooftop runner for **https://santanight.onecode.win**, built for fun between OneCode, its customers and their people.
-Mobile-first, Greek/English, no external assets (all graphics are drawn on canvas, music is synthesized), hosted on **Cloudflare Workers + D1**.
+Mobile-first, Greek/English, graphics drawn on canvas, original OneCode soundtrack, hosted on **Cloudflare Workers + D1**.
 
 ## Gameplay
 - **12 progressive levels** across Greece: Koukaki → Plaka → Exarcheia → Piraeus → Ladadika → Patras → Nafplio → Mykonos → Arachova → Chania → Kolonaki → Syntagma. Each has its own landmark, palette, speed, gaps and enemies. Layouts are fixed-seed, so every player gets the same course (fair leaderboard).
@@ -19,7 +19,8 @@ public/            static game (served as Worker assets)
   js/data.js       levels, themes, power-ups
   js/i18n.js       Greek / English strings
   js/icons.js      hand-drawn power-up icons
-  js/audio.js      WebAudio SFX + music
+  js/audio.js      WebAudio SFX + music player (playlists, fades, mute)
+  audio/          soundtrack (128 kbps MP3)
   js/api.js        leaderboard client (falls back to localStorage offline)
   brand/          OneCode logo, mark and brush strokes (from onecode.gr)
   fonts/          Manrope (OneCode's brand typeface, includes Greek), woff2
@@ -44,6 +45,17 @@ npm run dev          # http://localhost:8787
 
 ## Anti-cheat (light)
 Each run gets an HMAC-signed token from `/api/run`. A score is accepted only with a valid token, once per run, if it is plausible for the elapsed time, and within a per-IP rate limit. Names are sanitized and run through a small Greek/English profanity filter. This is enough for a holiday game, but it is not a guarantee.
+
+## Music
+| Where | Track |
+|---|---|
+| Menu (Christmas) | `audio/menu-xmas.mp3` (loops) |
+| In-game (Christmas) | `audio/jumper-jingle-1.mp3` → `audio/jumper-jingle-2.mp3`, alternating |
+| Menu + in-game (New Year mode) | `audio/new-year-run.mp3` (loops) |
+| Level clear / final victory | `audio/sleigh-bell-victory.mp3` (loops) |
+| Game over | back to the menu track |
+
+Music starts on the first tap (browsers block autoplay), fades between screens, pauses with the game, and continues the in-game track where it left off after each level-clear screen. The sound button mutes music and effects together. Track mapping lives in `TRACKS` / `PLAYLISTS` at the top of `public/js/audio.js`.
 
 ## Customising
 - Branding follows onecode.gr: Manrope typeface, primary `#CC3675` (hover `#B5336D`, light `#FF6BA4`), navy `#19162E`, 8px button radius. All defined as CSS variables at the top of `public/css/style.css`. The rooftop neon signs draw `brand/onecode-logo.svg` (`drawSign()` in `game.js`).

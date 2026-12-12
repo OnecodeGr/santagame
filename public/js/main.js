@@ -21,6 +21,7 @@ let boardScope = 'all';
 const game = new Game($('#game'), sfx, { onLevelClear, onGameOver });
 game.setNewYear(ny);
 window.__game = game; // handy for debugging
+window.__sfx = sfx;
 
 // ---------------------------------------------------------------------------
 function isNyPeriod(d = new Date()) {
@@ -155,12 +156,13 @@ async function startRun(startLevel = 0, practice = false) {
   sfx.play('click');
   show(null);
   game.newRun({ startLevel, practice });
-  sfx.startMusic(ny);
+  sfx.playMusic('game', ny);
   runToken = null;
   if (!practice) runToken = await api.startRun(season());
 }
 
 function onLevelClear(st) {
+  sfx.playMusic('victory', ny);
   const next = st.idx + 2;
   if (next > unlocked()) localStorage.setItem('scn_unlocked', String(Math.min(next, LEVELS.length)));
   $('#lcName').textContent = `${t('level')} ${st.idx + 1} · ${tl(LEVELS[st.idx].name)}`;
@@ -196,6 +198,7 @@ function onLevelClear(st) {
 $('#btnNext').addEventListener('click', () => {
   sfx.play('click');
   if (game.nextLevel()) {
+    sfx.playMusic('game', ny);
     show(null);
   } else {
     game.state = 'over';
@@ -205,7 +208,7 @@ $('#btnNext').addEventListener('click', () => {
 
 function onGameOver(res) {
   lastResult = res;
-  sfx.stopMusic();
+  sfx.playMusic(res.won ? 'victory' : 'menu', ny);
   $('#goTitle').textContent = res.won ? t('victory') : t('gameOver');
   $('#goSub').textContent = res.won ? t('victorySub') : t('gameOverSub');
   $('#goScore').textContent = fmt(res.score);
@@ -278,7 +281,7 @@ $('#btnMenu').addEventListener('click', toMenu);
 $('#btnGoBoard').addEventListener('click', () => openBoard());
 
 function toMenu() {
-  sfx.stopMusic();
+  sfx.playMusic('menu', ny);
   game.startDemo();
   refreshTexts();
   show('menu');
@@ -337,6 +340,7 @@ $('#btnLang').addEventListener('click', () => {
 $('#btnMode').addEventListener('click', () => {
   ny = !ny;
   game.setNewYear(ny);
+  if (current === 'menu' || current === 'levels' || current === 'howto' || current === 'board') sfx.playMusic('menu', ny);
   refreshTexts();
 });
 const toggleMute = () => {
@@ -349,14 +353,14 @@ $('#btnMute2').addEventListener('click', toggleMute);
 
 function pauseGame() {
   if (game.pause()) {
-    sfx.stopMusic();
+    sfx.pauseMusic();
     show('pause');
   }
 }
 function resumeGame() {
   show(null);
   game.resume();
-  sfx.startMusic(ny);
+  sfx.resumeMusic();
 }
 $('#btnPause').addEventListener('click', (e) => { e.stopPropagation(); pauseGame(); });
 $('#btnPause').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -394,9 +398,20 @@ addEventListener('keyup', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && current === null) pauseGame();
+  else if (document.hidden) sfx.pauseMusic();
+  else if (current !== null && current !== 'pause') sfx.resumeMusic();
 });
 
 // ---------------------------------------------------------------------------
+const firstGesture = () => {
+  sfx.unlock();
+  if (current !== null && !sfx.mode) sfx.playMusic(current === 'gameover' || current === 'levelclear' ? 'victory' : 'menu', ny);
+  removeEventListener('pointerdown', firstGesture, true);
+  removeEventListener('keydown', firstGesture, true);
+};
+addEventListener('pointerdown', firstGesture, true);
+addEventListener('keydown', firstGesture, true);
+
 setLang(getLang());
 refreshTexts();
 show('menu');

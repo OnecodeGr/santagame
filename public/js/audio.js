@@ -1,29 +1,35 @@
 // Tiny WebAudio synth: sound effects + public-domain melodies (Jingle Bells, Auld Lang Syne).
 
-const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+// Music tracks (provided by OneCode). Each mode is a playlist; a single track loops,
+// several tracks alternate.
+const TRACKS = {
+  menu: '/audio/menu-xmas.mp3',
+  run1: '/audio/jumper-jingle-1.mp3',
+  run2: '/audio/jumper-jingle-2.mp3',
+  ny: '/audio/new-year-run.mp3',
+  victory: '/audio/sleigh-bell-victory.mp3',
+};
 
-// [midi, beats]
-const JINGLE = [
-  [64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2], [64, 1], [67, 1], [60, 1.5], [62, 0.5], [64, 4],
-  [65, 1], [65, 1], [65, 1.5], [65, 0.5], [65, 1], [64, 1], [64, 1], [64, 0.5], [64, 0.5],
-  [64, 1], [62, 1], [62, 1], [64, 1], [62, 2], [67, 2],
-  [64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2], [64, 1], [67, 1], [60, 1.5], [62, 0.5], [64, 4],
-  [65, 1], [65, 1], [65, 1.5], [65, 0.5], [65, 1], [64, 1], [64, 1], [64, 0.5], [64, 0.5],
-  [67, 1], [67, 1], [65, 1], [62, 1], [60, 4],
-];
+const PLAYLISTS = {
+  menu: (ny) => (ny ? ['ny'] : ['menu']),
+  game: (ny) => (ny ? ['ny'] : ['run1', 'run2']),
+  victory: () => ['victory'],
+};
 
-const AULD = [
-  [60, 1], [65, 1.5], [65, 0.5], [65, 1], [69, 1], [67, 1.5], [65, 0.5], [67, 1], [69, 1],
-  [65, 1.5], [65, 0.5], [69, 1], [72, 1], [74, 3], [74, 1],
-  [72, 1.5], [69, 0.5], [69, 1], [65, 1], [67, 1.5], [65, 0.5], [67, 1], [69, 1],
-  [65, 1.5], [62, 0.5], [62, 1], [60, 1], [65, 4],
-];
+const MUSIC_VOL = 0.55;
+const FADE = 0.45;
 
 export class Sfx {
   constructor() {
     this.ctx = null;
     this.muted = localStorage.getItem('scn_mute') === '1';
-    this.musicTimer = null;
+    this.tracks = {};
+    this.mode = null;
+    this.ny = false;
+    this.list = [];
+    this.idx = 0;
+    this.current = null;
+    this.paused = false;
   }
 
   unlock() {
@@ -35,7 +41,7 @@ export class Sfx {
       this.master.gain.value = this.muted ? 0 : 0.55;
       this.master.connect(this.ctx.destination);
       this.music = this.ctx.createGain();
-      this.music.gain.value = 0.16;
+      this.music.gain.value = MUSIC_VOL;
       this.music.connect(this.master);
       this.fx = this.ctx.createGain();
       this.fx.gain.value = 0.9;
@@ -111,31 +117,89 @@ export class Sfx {
     }
   }
 
-  startMusic(ny) {
-    this.stopMusic();
+  // ---- music ------------------------------------------------------------
+  track(key) {
+    if (this.tracks[key]) return this.tracks[key];
+    const el = new Audio(TRACKS[key]);
+    el.preload = 'auto';
+    el.loop = false;
+    const g = this.ctx.createGain();
+    g.gain.value = 0;
+    this.ctx.createMediaElementSource(el).connect(g).connect(this.music);
+    el.addEventListener('ended', () => this.onEnded(key));
+    return (this.tracks[key] = { el, g, key });
+  }
+
+  fadeTo(t, v, then) {
+    const now = this.ctx.currentTime;
+    t.g.gain.cancelScheduledValues(now);
+    t.g.gain.setValueAtTime(t.g.gain.value, now);
+    t.g.gain.linearRampToValueAtTime(v, now + FADE);
+    clearTimeout(t.timer);
+    if (then) t.timer = setTimeout(then, FADE * 1000 + 30);
+  }
+
+  start(t, fromStart) {
+    if (fromStart) t.el.currentTime = 0;
+    t.el.loop = this.list.length === 1;
+    const p = t.el.play();
+    if (p && p.catch) p.catch(() => {});
+    this.fadeTo(t, 1);
+  }
+
+  // mode: 'menu' | 'game' | 'victory'
+  playMusic(mode, ny = this.ny) {
     if (!this.ctx) return;
-    const song = ny ? AULD : JINGLE;
-    const bpm = ny ? 96 : 168;
-    const beat = 60 / bpm;
-    let i = 0;
-    let next = this.ctx.currentTime + 0.15;
-    const sched = () => {
-      while (next < this.ctx.currentTime + 0.4) {
-        const [m, b] = song[i];
-        const d = b * beat;
-        this.tone(mtof(m), Math.max(0.08, d * 0.9), { type: 'square', vol: 0.1, when: next - this.ctx.currentTime, out: this.music });
-        this.tone(mtof(m - 12), Math.max(0.08, d * 0.9), { type: 'triangle', vol: 0.12, when: next - this.ctx.currentTime, out: this.music });
-        next += d;
-        i = (i + 1) % song.length;
-        if (i === 0) next += beat * 2;
-      }
-    };
-    sched();
-    this.musicTimer = setInterval(sched, 100);
+    const list = PLAYLISTS[mode](ny);
+    const same = this.mode === mode && this.list.join() === list.join();
+    this.paused = false;
+    if (same && this.current) {
+      if (this.current.el.paused) this.start(this.current, false);
+      return;
+    }
+    const prev = this.current;
+    this.mode = mode;
+    this.ny = ny;
+    this.list = list;
+    // the in-game playlist carries on where it left off (e.g. after a level-clear screen)
+    if (mode === 'game') {
+      const keep = this.lastGame && list.includes(this.lastGame.key) ? this.lastGame : null;
+      this.idx = keep ? list.indexOf(keep.key) : 0;
+    } else this.idx = 0;
+    const next = this.track(list[this.idx]);
+    if (prev && prev !== next) {
+      if (this.mode !== 'game' && prev.key.startsWith('run')) this.lastGame = prev;
+      this.fadeTo(prev, 0, () => prev.el.pause());
+    }
+    if (mode === 'game') this.lastGame = next;
+    this.current = next;
+    this.start(next, mode !== 'game' && !(next.el.currentTime > 0 && mode === 'menu'));
+  }
+
+  onEnded(key) {
+    if (!this.current || this.current.key !== key || this.list.length < 2) return;
+    this.idx = (this.idx + 1) % this.list.length;
+    const next = this.track(this.list[this.idx]);
+    this.current = next;
+    if (this.mode === 'game') this.lastGame = next;
+    this.start(next, true);
+  }
+
+  pauseMusic() {
+    const t = this.current;
+    if (!t || !this.ctx) return;
+    this.paused = true;
+    this.fadeTo(t, 0, () => { if (this.paused) t.el.pause(); });
+  }
+
+  resumeMusic() {
+    if (this.current && this.ctx) {
+      this.paused = false;
+      this.start(this.current, false);
+    }
   }
 
   stopMusic() {
-    if (this.musicTimer) clearInterval(this.musicTimer);
-    this.musicTimer = null;
+    this.pauseMusic();
   }
 }
