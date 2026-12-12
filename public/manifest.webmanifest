@@ -1,0 +1,10 @@
+{
+  "name": "Santa Claws: Night Shift · OneCode",
+  "short_name": "Santa Claws",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#04050d",
+  "theme_color": "#0b1033",
+  "icons": [{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
