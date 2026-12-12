@@ -21,7 +21,8 @@ public/            static game (served as Worker assets)
   js/icons.js      hand-drawn power-up icons
   js/audio.js      WebAudio SFX + music
   js/api.js        leaderboard client (falls back to localStorage offline)
-  brand/onecode-logo.svg   ← placeholder: replace with the official logo
+  brand/          OneCode logo, mark and brush strokes (from onecode.gr)
+  fonts/          Manrope (OneCode's brand typeface, includes Greek), woff2
 src/worker.js      API: /api/run, /api/score, /api/leaderboard
 schema.sql         D1 schema
 wrangler.jsonc     Worker config (custom domain santanight.onecode.win)
@@ -45,5 +46,6 @@ npm run dev          # http://localhost:8787
 Each run gets an HMAC-signed token from `/api/run`. A score is accepted only with a valid token, once per run, if it is plausible for the elapsed time, and within a per-IP rate limit. Names are sanitized and run through a small Greek/English profanity filter. This is enough for a holiday game, but it is not a guarantee.
 
 ## Customising
-- Brand colours: `--brand` / `--brand2` in `public/css/style.css`; the neon rooftop sign is drawn in `drawSign()` in `game.js`.
+- Branding follows onecode.gr: Manrope typeface, primary `#CC3675` (hover `#B5336D`, light `#FF6BA4`), navy `#19162E`, 8px button radius. All defined as CSS variables at the top of `public/css/style.css`. The rooftop neon signs draw `brand/onecode-logo.svg` (`drawSign()` in `game.js`).
+- Links point to https://onecode.gr.
 - Text: `public/js/i18n.js`. Difficulty: `public/js/data.js` (`LEVELS`).

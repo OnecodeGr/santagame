@@ -15,6 +15,8 @@ const SH = 58; // santa height
 const ROCKET_Y = 175;
 const MAX_LIVES = 5;
 const GIFT_COLORS = [['#e53935', '#ffd54f'], ['#1e88e5', '#ffffff'], ['#43a047', '#ffd54f'], ['#8e24aa', '#ffd54f'], ['#fdd835', '#e53935']];
+const LOGO = new Image();
+LOGO.src = '/brand/onecode-logo.svg';
 const LIGHT_COLORS = ['#ff4d4d', '#ffd84d', '#4dff88', '#4dc3ff', '#ff7ae0'];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -869,7 +871,7 @@ export class Game {
     const ctx = this.ctx;
     const d = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#04050d';
+    ctx.fillStyle = '#19162e';
     ctx.fillRect(0, 0, this.c.width, this.c.height);
     ctx.setTransform(d * this.scale, 0, 0, d * this.scale, d * this.ox, d * this.oy);
     ctx.save();
@@ -1228,7 +1230,7 @@ export class Game {
     }
     ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
-    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.font = 'bold 18px Manrope, system-ui, sans-serif';
     for (const f of this.floaters) {
       ctx.globalAlpha = Math.min(1, f.t * 1.5);
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
@@ -1306,7 +1308,7 @@ export class Game {
       }
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#7CFC9A';
-      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.font = 'bold 16px Manrope, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('✓', c.x, y - 16);
     } else if (!c.crossed) {
@@ -1328,18 +1330,24 @@ export class Game {
     ctx.fillRect(x - 82, y - 142, 164, 76);
     ctx.save();
     ctx.globalAlpha = flick;
-    ctx.strokeStyle = '#25c4ff';
+    ctx.strokeStyle = '#ff6ba4';
     ctx.lineWidth = 3;
-    ctx.shadowColor = '#25c4ff';
+    ctx.shadowColor = '#cc3675';
     ctx.shadowBlur = 14;
     ctx.strokeRect(x - 78, y - 138, 156, 68);
-    ctx.font = '800 28px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#e8f8ff';
-    ctx.fillText('OneCode', x, y - 100);
-    ctx.shadowColor = '#ff4d88';
-    ctx.fillStyle = '#ffd0e4';
-    ctx.font = '700 13px system-ui, sans-serif';
+    if (LOGO.complete && LOGO.naturalWidth) {
+      ctx.shadowColor = 'rgba(255,255,255,0.6)';
+      ctx.shadowBlur = 8;
+      ctx.drawImage(LOGO, x - 62, y - 126, 124, 21.8);
+    } else {
+      ctx.font = '800 26px Manrope, system-ui, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('onecode', x, y - 104);
+    }
+    ctx.shadowColor = '#cc3675';
+    ctx.fillStyle = '#fab4d4';
+    ctx.font = '700 13px Manrope, system-ui, sans-serif';
     ctx.fillText(this.ny ? t('signNy', { y: nyYear() }) : t('signXmas'), x, y - 80);
     ctx.restore();
   }
@@ -1354,7 +1362,7 @@ export class Game {
     ctx.fillRect(x - 74, y - 170, 148, 40);
     ctx.fillStyle = '#fff';
     for (let i = 0; i < 9; i++) ctx.fillRect(x - 74 + i * 16.5, y - 170, 8, 5);
-    ctx.font = '800 16px system-ui, sans-serif';
+    ctx.font = '800 16px Manrope, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(t('shiftOver'), x, y - 143);
     // sleigh + reindeer
@@ -1495,7 +1503,7 @@ export class Game {
     ctx.fillStyle = '#ff1744';
     ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x + 14, y + 10); ctx.lineTo(x - 14, y + 10); ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.font = '900 15px system-ui, sans-serif';
+    ctx.font = '900 15px Manrope, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('!', x, y + 8);
   }
@@ -1641,16 +1649,16 @@ export class Game {
     ctx.fillStyle = 'rgba(5,8,25,0.45)';
     roundRect(ctx, pad - 6, pad - 6, 236, 120, 12);
     ctx.fill();
-    ctx.font = '800 28px system-ui, sans-serif';
+    ctx.font = '800 28px Manrope, system-ui, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.fillText(fmt(this.run.score), pad, pad + 24);
     const m = this.mult();
     if (m !== 1) {
-      ctx.font = '800 16px system-ui, sans-serif';
+      ctx.font = '800 16px Manrope, system-ui, sans-serif';
       ctx.fillStyle = m > 1 ? '#ffd54f' : '#ff8a80';
-      ctx.fillText(`×${m}`, pad + 14 + measure(ctx, fmt(this.run.score), '800 28px system-ui, sans-serif'), pad + 22);
+      ctx.fillText(`×${m}`, pad + 14 + measure(ctx, fmt(this.run.score), '800 28px Manrope, system-ui, sans-serif'), pad + 22);
     }
-    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.font = '600 13px Manrope, system-ui, sans-serif';
     ctx.fillStyle = '#cfd8ff';
     ctx.fillText(`${t('levelShort', { n: this.levelIdx + 1 })} · ${tl(this.def.name)}`, pad, pad + 44);
     const prog = clamp(this.s.x / this.L.finishX, 0, 1);
@@ -1664,7 +1672,7 @@ export class Game {
     // lives & sack
     for (let i = 0; i < clamp(this.run.lives, 0, MAX_LIVES); i++) drawHeart(ctx, pad + 9 + i * 22, pad + 78, 18);
     drawGift(ctx, pad + 136, pad + 76, 18);
-    ctx.font = '800 16px system-ui, sans-serif';
+    ctx.font = '800 16px Manrope, system-ui, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.fillText(`×${this.sack}`, pad + 150, pad + 82);
     // active effects
@@ -1692,9 +1700,9 @@ export class Game {
       ctx.globalAlpha = a;
       const name = t(`pu.${tt.type}.name`);
       const tip = t(`pu.${tt.type}.tip`);
-      ctx.font = '800 20px system-ui, sans-serif';
+      ctx.font = '800 20px Manrope, system-ui, sans-serif';
       const w1 = ctx.measureText(name).width;
-      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.font = '600 14px Manrope, system-ui, sans-serif';
       const w2 = ctx.measureText(tip).width;
       const w = Math.min(this.viewW - 40, Math.max(w1, w2) + 90);
       const x = this.viewW / 2 - w / 2;
@@ -1705,16 +1713,16 @@ export class Game {
       drawIcon(ctx, tt.type, x + 36, y + 31, 20, this.time);
       ctx.textAlign = 'left';
       ctx.fillStyle = tt.good ? '#ffd54f' : '#ff8a80';
-      ctx.font = '800 20px system-ui, sans-serif';
+      ctx.font = '800 20px Manrope, system-ui, sans-serif';
       ctx.fillText(name, x + 66, y + 27, w - 76);
       ctx.fillStyle = '#ffffff';
-      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.font = '600 14px Manrope, system-ui, sans-serif';
       ctx.fillText(tip, x + 66, y + 48, w - 76);
       ctx.globalAlpha = 1;
     }
     if (this.hint) {
       ctx.globalAlpha = Math.min(1, this.hint.t * 2);
-      ctx.font = '700 17px system-ui, sans-serif';
+      ctx.font = '700 17px Manrope, system-ui, sans-serif';
       ctx.textAlign = 'center';
       const w = ctx.measureText(this.hint.text).width + 32;
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
