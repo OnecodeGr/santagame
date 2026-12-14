@@ -64,7 +64,7 @@ const HZ = {
     move: (h, dt, g) => { h.y0 += clamp((g.s.y - h.y0) * 0.7, -70, 70) * dt; h.y = h.y0 + Math.sin(h.t * 3 + h.ph) * 8; } },
   firework: { w: 34, h: 12, kill: true, hp: 1, warn: true, lead: 520,
     init: (h, R) => { h.y0 = R(110, 400); h.vx = -380; } },
-  gull: { w: 30, h: 18, kill: true, hp: 1, amp: 30,
+  gull: { w: 30, h: 18, kill: true, hp: 1, bag: true, amp: 30,
     init: (h, R) => { h.y0 = R(90, 380); h.vx = -140; },
     move: (h) => { h.y = h.y0 + Math.sin(h.t * 3 + h.ph) * 30; } },
   heli: { w: 92, h: 40, kill: true, hp: 3, score: 150, amp: 70,
@@ -79,7 +79,7 @@ const HZ = {
     init: (h, R) => { h.y0 = VH / 2; h.vx = 0; h.dir = R(0, 1) < 0.5 ? -1 : 1; } },
   lightning: { w: 46, h: 0, kill: false, lead: -9999,
     init: (h, R) => { h.yEnd = R(210, 350); h.vx = 0; h.y0 = 40; } },
-  eagle: { w: 46, h: 22, kill: true, hp: 1, amp: 0,
+  eagle: { w: 46, h: 22, kill: true, hp: 1, bag: true, amp: 0,
     init: (h, R) => { h.y0 = R(80, 260); h.vx = -200; },
     move: (h, dt, g) => {
       const dx = h.x - g.s.x;
@@ -89,7 +89,7 @@ const HZ = {
   glider: { w: 76, h: 26, kill: true, hp: 2, score: 100, amp: 24,
     init: (h, R) => { h.y0 = R(120, 330); h.vx = -50; },
     move: (h) => { h.y = h.y0 + Math.sin(h.t * 0.9 + h.ph) * 24; } },
-  goblin: { w: 42, h: 34, kill: true, hp: 1, amp: 46,
+  goblin: { w: 42, h: 34, kill: true, hp: 1, bag: true, amp: 46,
     init: (h, R) => { h.y0 = R(100, 360); h.vx = -170; h.behind = R(0, 1) < 0.3; },
     move: (h, dt, g) => {
       if (h.behind) { h.y = h.y0 + Math.sin(h.t * 2.4 + h.ph) * 16; return; }
@@ -98,7 +98,7 @@ const HZ = {
     } },
   souvlaki: { w: 62, h: 18, kill: true, hp: 1,
     init: (h, R) => { h.y0 = R(100, 380); h.vx = -260; } },
-  broom: { w: 58, h: 38, kill: true, hp: 2, score: 120,
+  broom: { w: 58, h: 38, kill: true, hp: 2, bag: true, score: 120,
     init: (h, R) => { h.y0 = R(100, 340); h.vx = -200; },
     move: (h, dt, g) => { h.y0 += clamp(g.s.y - h.y0, -110, 110) * dt * 0.9; h.y = h.y0 + Math.sin(h.t * 4) * 6; } },
   satellite: { w: 104, h: 34, kill: false,
@@ -454,6 +454,10 @@ export const FlightMixin = {
       }
       // Santa
       if (this.state === 'playing' && this.flyHitTest(h, box)) {
+        if (def.bag && this.flyFromAbove(h)) {
+          this.flyBag(h);
+          continue;
+        }
         this.flyContact(h);
         if (this.state !== 'playing') return;
       }
@@ -486,6 +490,28 @@ export const FlightMixin = {
     this.addScore(def.score || 50, h.x, h.y - 20);
     this.sfx.play('stomp');
     for (let i = 0; i < 14; i++) this.parts.push({ x: h.x, y: h.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.7) * 380, life: 0.8, max: 0.8, color: i % 2 ? '#ffd54f' : '#ffffff', size: 3.5, g: 700 });
+  },
+
+  // Landing on a bird, a kallikantzaros or the witch from above puts them in the sack.
+  flyFromAbove(h) {
+    const s = this.s;
+    const top = h.y - HZ[h.type].h / 2;
+    return s.py + 12 <= top + 10 || s.y - 4 < top;
+  },
+
+  flyBag(h) {
+    const s = this.s;
+    h.dead = true;
+    h.bagged = true;
+    h.deadAt = this.levelTime;
+    this.stats.stomps++;
+    this.addScore(150, h.x, h.y - 24);
+    this.floaters.push({ x: s.x - 20, y: s.y - 56, text: t('bagged'), color: '#ffd54f', t: 1.1 });
+    this.sfx.play('stomp');
+    this.sfx.play('gift');
+    s.vy = Math.min(s.vy, -260);
+    this.parts.push({ kind: 'bagfly', type: h.type, x: h.x, y: h.y, tx: s.x - 22, ty: s.y - 18, life: 0.45, max: 0.45 });
+    for (let i = 0; i < 10; i++) this.puff(s.x - 22 + (Math.random() - 0.5) * 20, s.y - 18, '#ffffff', 0.5);
   },
 
   flyContact(h) {
@@ -862,6 +888,7 @@ export const FlightMixin = {
       if (h.gone || !h.active) continue;
       if (h.x > x1 + 700) break;
       if (h.dead) {
+        if (h.bagged) continue;
         const k = (this.levelTime - h.deadAt) / 0.5;
         if (k >= 1) continue;
         ctx.globalAlpha = 1 - k;
