@@ -422,6 +422,30 @@ $$('[data-back]').forEach((b) => b.addEventListener('click', () => {
   sfx.play('click');
   show(current === 'board' && lastScreen === 'gameover' ? 'gameover' : 'menu');
 }));
+
+// ---------------------------------------------------------------------------
+// Browser / Android back button: move back inside the game instead of leaving it.
+// A guard entry sits on top of the history; every back press lands on it, we
+// handle it in the game and put the guard back.
+function backAction() {
+  switch (current) {
+    case null: pauseGame(); break;
+    case 'pause': resumeGame(); break;
+    case 'share': show(shareFrom); break;
+    case 'board': show(lastScreen === 'gameover' ? 'gameover' : 'menu'); break;
+    case 'howto': case 'levels': case 'install': show('menu'); break;
+    case 'gameover': toMenu(); break;
+    default: break; // menu & level-clear: stay put
+  }
+}
+function armBackGuard() {
+  if (!history.state || !history.state.scnGuard) history.pushState({ scnGuard: true }, '');
+}
+addEventListener('popstate', () => {
+  backAction();
+  armBackGuard();
+});
+history.replaceState({ scnBase: true }, '');
 $('#btnLang').addEventListener('click', () => {
   setLang(getLang() === 'el' ? 'en' : 'el');
   refreshTexts();
@@ -494,6 +518,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------------------
 const firstGesture = () => {
   sfx.unlock();
+  armBackGuard(); // needs a user gesture, or Chrome skips the entry
   if (current !== null && !sfx.mode) sfx.playMusic(current === 'gameover' || current === 'levelclear' ? 'victory' : 'menu', ny);
   removeEventListener('pointerdown', firstGesture, true);
   removeEventListener('keydown', firstGesture, true);
