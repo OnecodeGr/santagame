@@ -137,6 +137,14 @@ function buildLevels() {
   grid.innerHTML = '';
   const u = unlocked();
   LEVELS.forEach((lv, i) => {
+    if (lv.flight && !LEVELS[i - 1].flight) {
+      const sep = document.createElement('div');
+      sep.className = 'level-sep';
+      sep.innerHTML = '<b></b><span></span>';
+      sep.querySelector('b').textContent = t('airShift');
+      sep.querySelector('span').textContent = i < u ? '' : t('airShiftNote');
+      grid.appendChild(sep);
+    }
     const b = document.createElement('button');
     b.className = 'level-btn';
     const open = i < u;
@@ -191,7 +199,7 @@ function onLevelClear(st) {
   } else {
     const n = LEVELS[st.idx + 1];
     $('#lcNext').textContent = `${t('level')} ${st.idx + 2}: ${tl(n.name)} · ${tl(n.tag)}`;
-    $('#btnNext').textContent = t('next');
+    $('#btnNext').textContent = n.flight && !LEVELS[st.idx].flight ? t('takeoff') : t('next');
   }
   show('levelclear');
 }

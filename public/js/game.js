@@ -1,8 +1,9 @@
 // Santa Claws: Night Shift — game engine (canvas, no external assets).
 
-import { LEVELS, POWERUPS, GOOD_POWERUPS, TRAPS, OBSTACLES, FLYERS } from './data.js';
+import { LEVELS, POWERUPS, GROUND_POWERUPS, TRAPS, OBSTACLES, FLYERS, GROUND_COUNT } from './data.js';
 import { t, tl, fmt } from './i18n.js';
 import { drawIcon, drawHeart, drawGift } from './icons.js';
+import { genFlight, FlightMixin } from './flight.js';
 
 export const VIEW_H = 540;
 const GRAV = 2400;
@@ -162,7 +163,7 @@ export function genLevel(def, idx, ny) {
     const trap = idx >= 3 && rng() < def.trapChance;
     const type = trap
       ? pick(TRAPS)
-      : weighted(rng, GOOD_POWERUPS, (k) => POWERUPS[k].weight * (ny && (k === 'champagne' || k === 'flouri') ? 2.5 : 1) * (idx === 0 && (k === 'rudolph' || k === 'champagne') ? 0.3 : 1));
+      : weighted(rng, GROUND_POWERUPS, (k) => POWERUPS[k].weight * (ny && (k === 'champagne' || k === 'flouri') ? 2.5 : 1) * (idx === 0 && (k === 'rudolph' || k === 'champagne') ? 0.3 : 1));
     pickups.push({ kind: 'power', type, x: px, y: py });
     px += R(def.powerEvery[0], def.powerEvery[1]);
   }
@@ -191,7 +192,7 @@ export class Game {
     this.stars = Array.from({ length: 120 }, () => ({ x: Math.random(), y: Math.random() * 0.62, r: Math.random() * 1.4 + 0.3, p: Math.random() * 6 }));
     this.fw = [];
     this.fwT = 0;
-    this.demoIdx = Math.floor(Math.random() * LEVELS.length);
+    this.demoIdx = Math.floor(Math.random() * GROUND_COUNT);
     this.resize();
     addEventListener('resize', () => this.resize());
     this.last = performance.now();
@@ -220,7 +221,7 @@ export class Game {
   // ---- lifecycle ----------------------------------------------------------
   startDemo() {
     this.run = null;
-    this.demoIdx = (this.demoIdx + 1) % LEVELS.length;
+    this.demoIdx = (this.demoIdx + 1) % GROUND_COUNT;
     this.loadLevel(this.demoIdx);
     this.state = 'demo';
     this.effects.rudolph = Infinity;
@@ -236,8 +237,8 @@ export class Game {
   loadLevel(idx) {
     this.levelIdx = idx;
     this.def = LEVELS[idx];
-    this.L = genLevel(this.def, idx, this.ny);
-    const r0 = this.L.roofs[0];
+    this.L = this.def.flight ? genFlight(this.def, idx, this.ny) : genLevel(this.def, idx, this.ny);
+    const r0 = this.L.flight ? { y: 230 } : this.L.roofs[0];
     this.s = { x: 0, y: r0.y, px: 0, py: r0.y, vy: 0, onGround: true, jumps: 0, coyote: 0, buffer: 0, glide: 0, gliding: false, invuln: 0, scale: 1, rocket: false };
     this.effects = {};
     this.sack = START_GIFTS;
@@ -250,8 +251,9 @@ export class Game {
     this.clearT = 0;
     this.clearFired = false;
     this.chimneyHinted = idx !== 0;
-    this.stats = { delivered: 0, chimneys: this.L.chimneys.length, gifts: 0, stomps: 0 };
+    this.stats = { delivered: 0, chimneys: (this.L.chimneys || this.L.targets).length, gifts: 0, stomps: 0 };
     this.camX = this.s.x - this.viewW * 0.26;
+    if (this.L.flight) this.flyLoad();
     if (this.run) this.run.maxLevel = Math.max(this.run.maxLevel, idx);
   }
 
@@ -292,6 +294,10 @@ export class Game {
   press() {
     this.holding = true;
     if (this.state !== 'playing') return;
+    if (this.L.flight) {
+      this.flyPress();
+      return;
+    }
     const s = this.s;
     if (s.rocket) return;
     if (s.onGround || s.coyote > 0) this.jump(JUMP_V, 1);
@@ -302,6 +308,7 @@ export class Game {
   release() {
     this.holding = false;
     const s = this.s;
+    if (this.L && this.L.flight) return;
     if (this.state === 'playing' && s && !s.rocket && s.vy < -380) s.vy *= 0.6;
   }
 
@@ -405,6 +412,10 @@ export class Game {
   }
 
   step(dt) {
+    if (this.L.flight) {
+      this.flyStep(dt);
+      return;
+    }
     const s = this.s;
     const L = this.L;
     const e = this.effects;
@@ -762,6 +773,15 @@ export class Game {
       case 'bonus':
         this.addScore(1000, x, y, true);
         break;
+      case 'sano':
+        if (this.run.lives < MAX_LIVES) {
+          this.run.lives++;
+          this.floaters.push({ x, y: y - 20, text: '+1 🦌', color: '#ffd08a', t: 1.3 });
+        } else this.addScore(500, x, y, true);
+        break;
+      case 'vegglaiko':
+        this.flyClearScreen();
+        break;
       case 'logariasmos':
         this.run.score = Math.max(0, this.run.score - 300);
         this.floaters.push({ x, y: y - 20, text: '−300', color: '#ff5252', t: 1.3 });
@@ -889,11 +909,15 @@ export class Game {
       ctx.scale(1.04, 1.04);
       ctx.translate(-this.viewW / 2, -VIEW_H / 2);
     }
-    this.drawFar(ctx, th);
-    this.drawMid(ctx, th);
+    if (this.L.flight) this.flyDrawBack(ctx, th);
+    else {
+      this.drawFar(ctx, th);
+      this.drawMid(ctx, th);
+    }
     ctx.save();
     ctx.translate(-Math.round(this.camX), 0);
-    this.drawWorld(ctx, th);
+    if (this.L.flight) this.flyDrawWorld(ctx, th);
+    else this.drawWorld(ctx, th);
     ctx.restore();
     ctx.restore();
     this.drawSnow(ctx);
@@ -1213,11 +1237,21 @@ export class Game {
       this.drawFlyer(ctx, f, fx, fy);
     }
     this.drawSanta(ctx);
+    this.drawFx(ctx);
+  }
+
+  // particles & floating texts (shared by rooftop and flight levels)
+  drawFx(ctx) {
     for (const p of this.parts) {
       const a = Math.max(0, p.life / p.max);
       ctx.globalAlpha = a;
       if (p.kind === 'gift') drawGift(ctx, p.x, p.y, 16);
       else if (p.kind === 'heart') drawHeart(ctx, p.x, p.y, p.size, '#ff4d88');
+      else if (p.kind === 'deer') {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate((1 - a) * 4);
+        this.flyDrawDeer(ctx, 0, 0, false, 0);
+        ctx.restore();
+      } else if (p.kind === 'bill') drawIcon(ctx, 'logariasmos', p.x, p.y, 10);
       else if (p.kind === 'bubble') {
         ctx.strokeStyle = 'rgba(255,255,255,0.8)';
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.stroke();
@@ -1597,6 +1631,7 @@ export class Game {
   }
 
   drawSnow(ctx) {
+    if (this.L && this.L.kind === 'orbit') return;
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     for (const f of this.snow) {
       if (f.x > this.viewW) continue;
@@ -1717,6 +1752,8 @@ function measure(ctx, text, font) {
   ctx.font = f;
   return w;
 }
+
+Object.assign(Game.prototype, FlightMixin);
 
 export function nyYear() {
   const d = new Date();

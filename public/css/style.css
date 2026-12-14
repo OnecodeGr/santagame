@@ -250,6 +250,9 @@ body.ny .title .t2 { color: var(--gold); }
 .level-btn b { font-size: 22px; }
 .level-btn span { font-size: 12px; font-weight: 600; }
 .level-btn:disabled { filter: grayscale(0.8) brightness(0.6); cursor: default; }
+.level-sep { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; justify-content: center; margin-top: 8px; }
+.level-sep b { color: var(--gold); font-size: 16px; }
+.level-sep span { color: var(--muted); font-size: 12px; }
 
 /* Leaderboard */
 .tabs { display: flex; gap: 6px; justify-content: center; }

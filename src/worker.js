@@ -7,7 +7,7 @@
 
 const SEASON_RE = /^(xmas|ny)-20\d\d$/;
 const PID_RE = /^[A-Za-z0-9-]{8,64}$/;
-const MAX_LEVEL = 12;
+const MAX_LEVEL = 18;
 const DAY = 86_400_000;
 const ATHENS_OFFSET = 2 * 3_600_000; // EET (winter) — the season is Dec/Jan
 
