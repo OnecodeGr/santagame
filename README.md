@@ -45,6 +45,11 @@ npm run dev          # http://localhost:8787
 ## Anti-cheat (light)
 Each run gets an HMAC-signed token from `/api/run`. A score is accepted only with a valid token, once per run, if it is plausible for the elapsed time, and within a per-IP rate limit. Names are sanitized and run through a small Greek/English profanity filter. This is enough for a holiday game, but it is not a guarantee.
 
+## Install & share
+
+- **Install as an app:** `manifest.webmanifest` + `public/sw.js` make the game installable. Chrome/Edge/Android show the native install prompt from the menu's *📲 Install* chip; on iPhone/iPad the chip opens Add-to-Home-Screen instructions. The service worker is network-first (new deploys show up immediately) and never caches `/api/*` or `/audio/*`.
+- **Share card with QR:** *📱 QR* in the menu (invitation) and *Share* on the game-over screen (with the score) draw a 1080×1350 PNG in `public/js/share.js`, with a QR code (`public/brand/qr-santanight.svg`) that opens https://santanight.onecode.win. It can be shared as an image, downloaded, or the link copied.
+
 ## Music
 | Where | Track |
 |---|---|

@@ -4,6 +4,7 @@ import { t, tl, getLang, setLang, applyI18n, fmt } from './i18n.js';
 import { LEVELS, POWERUPS, GOOD_POWERUPS, TRAPS } from './data.js';
 import { drawIcon } from './icons.js';
 import * as api from './api.js';
+import { renderCard, cardBlob, GAME_URL } from './share.js';
 
 const SITE_URL = 'https://santanight.onecode.win/';
 const $ = (s) => document.querySelector(s);
@@ -255,23 +256,111 @@ $('#submitForm').addEventListener('submit', async (ev) => {
   msg.textContent = '🏆 ' + t('submitted', { n: r.rank }) + (r.offline ? ` (${t('offline')})` : '');
 });
 
-$('#btnShare').addEventListener('click', async () => {
-  const text = t('shareText', { s: fmt(lastResult ? lastResult.score : 0) });
+// ---------------------------------------------------------------------------
+// Share card with QR
+let shareFrom = 'menu';
+let shareOpts = {};
+
+function shareText() {
+  return shareOpts.score != null ? t('shareText', { s: fmt(shareOpts.score) }) : t('inviteText');
+}
+
+async function openShare(withScore) {
+  sfx.unlock();
+  sfx.play('click');
+  shareFrom = current || 'menu';
+  const r = lastResult;
+  shareOpts = withScore && r && r.score > 0
+    ? { score: r.score, level: r.level, season: seasonLabel(), name: localStorage.getItem('scn_name') || '', ny }
+    : { ny };
+  show('share');
+  await renderCard($('#shareCard'), shareOpts);
+}
+
+async function copyLink() {
   try {
-    if (navigator.share) {
-      await navigator.share({ title: 'Santa Claws: Night Shift', text, url: SITE_URL });
-      return;
-    }
-  } catch {
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(`${text} ${SITE_URL}`);
+    await navigator.clipboard.writeText(`${shareText()} ${SITE_URL}`);
     toast(t('copied'));
   } catch {
-    window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + SITE_URL)}`, '_blank', 'noopener');
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText() + ' ' + SITE_URL)}`, '_blank', 'noopener');
   }
+}
+
+$('#btnShare').addEventListener('click', () => openShare(true));
+$('#btnQr').addEventListener('click', () => openShare(false));
+$('#btnShareBack').addEventListener('click', () => { sfx.play('click'); show(shareFrom); });
+$('#btnCopy').addEventListener('click', copyLink);
+$('#btnShareImg').addEventListener('click', async () => {
+  const text = `${shareText()} ${GAME_URL}`;
+  try {
+    const blob = await cardBlob($('#shareCard'));
+    const file = blob && new File([blob], 'santa-claws.png', { type: 'image/png' });
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Santa Claws: Night Shift', text });
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ title: 'Santa Claws: Night Shift', text: shareText(), url: SITE_URL });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
+  copyLink();
 });
+$('#btnDownload').addEventListener('click', async () => {
+  const blob = await cardBlob($('#shareCard'));
+  if (!blob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = shareOpts.score != null ? `santa-claws-${shareOpts.score}.png` : 'santa-claws.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(t('saved'));
+});
+
+// ---------------------------------------------------------------------------
+// Install as a web app
+let installPrompt = null;
+const isStandalone = () =>
+  matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isTouch = matchMedia('(pointer: coarse)').matches;
+
+function updateInstall() {
+  $('#btnInstall').classList.toggle('hidden', isStandalone() || !(installPrompt || isIos || isTouch));
+}
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  updateInstall();
+});
+addEventListener('appinstalled', () => {
+  installPrompt = null;
+  updateInstall();
+  toast(t('installed'));
+});
+$('#btnInstall').addEventListener('click', async () => {
+  sfx.unlock();
+  sfx.play('click');
+  if (installPrompt) {
+    const p = installPrompt;
+    installPrompt = null;
+    p.prompt();
+    try { await p.userChoice; } catch {}
+    updateInstall();
+    return;
+  }
+  $('#installIos').classList.toggle('hidden', !isIos);
+  $('#installOther').classList.toggle('hidden', isIos);
+  show('install');
+});
+updateInstall();
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
 
 $('#btnAgain').addEventListener('click', () => {
   const r = lastResult;
