@@ -176,6 +176,51 @@ export function drawIcon(ctx, type, x, y, r, time = 0) {
       }
       break;
     }
+    case 'koulouri': {
+      // Thessaloniki sesame ring
+      ctx.beginPath(); ctx.arc(0, 1, 13, 0, Math.PI * 2); ctx.arc(0, 1, 5.5, 0, Math.PI * 2, true);
+      ctx.fillStyle = '#c47a32'; ctx.fill('evenodd');
+      ctx.beginPath(); ctx.arc(0, -1, 12, Math.PI * 1.1, Math.PI * 1.9); ctx.strokeStyle = 'rgba(255,220,160,0.5)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff3d6';
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; ctx.fillRect(Math.cos(a) * 9.3 - 0.8, 1 + Math.sin(a) * 9.3 - 0.5, 1.8, 1.1); }
+      break;
+    }
+    case 'vegglaiko': {
+      // sparkler
+      ctx.strokeStyle = '#9e9e9e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-9, 13); ctx.lineTo(4, -4); ctx.stroke();
+      ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-12, 16); ctx.lineTo(-7, 10); ctx.stroke();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + time * 3;
+        const d = 7 + ((time * 40 + i * 3) % 6);
+        ctx.strokeStyle = i % 2 ? '#ffd54f' : '#ffffff'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(5, -5); ctx.lineTo(5 + Math.cos(a) * d, -5 + Math.sin(a) * d); ctx.stroke();
+      }
+      circle(ctx, 5, -5, 2.8, '#fffbe0');
+      break;
+    }
+    case 'sano': {
+      // hay bale for the reindeer
+      rr(ctx, -13, -9, 26, 20, 4); ctx.fillStyle = '#e3b448'; ctx.fill();
+      ctx.strokeStyle = '#b9862a'; ctx.lineWidth = 1.2;
+      for (let i = -9; i <= 9; i += 4) { ctx.beginPath(); ctx.moveTo(i, -8); ctx.lineTo(i + 2, 10); ctx.stroke(); }
+      ctx.strokeStyle = '#c62828'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-13, -2); ctx.lineTo(13, -2); ctx.moveTo(-13, 5); ctx.lineTo(13, 5); ctx.stroke();
+      ctx.strokeStyle = '#f2d27a'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-6, -9); ctx.lineTo(-9, -15); ctx.moveTo(1, -9); ctx.lineTo(2, -15); ctx.moveTo(7, -9); ctx.lineTo(11, -14); ctx.stroke();
+      break;
+    }
+    case 'meli': {
+      // Cretan honey jar
+      rr(ctx, -10, -6, 20, 20, 5); ctx.fillStyle = '#f2a20c'; ctx.fill();
+      ctx.fillStyle = '#ffd36b'; ctx.fillRect(-6, -2, 4, 12);
+      ctx.fillStyle = '#8d5a2b'; ctx.fillRect(-11, -12, 22, 6);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-7, 2, 14, 7);
+      ctx.fillStyle = '#8d5a2b'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ΜΕΛΙ', 0, 7.5);
+      ctx.beginPath(); ctx.moveTo(6, -6); ctx.quadraticCurveTo(9, 0, 7, 4); ctx.lineTo(9, 4); ctx.quadraticCurveTo(11, 0, 8, -6); ctx.fillStyle = '#f2a20c'; ctx.fill();
+      break;
+    }
     case 'pethera': {
       circle(ctx, 0, -9, 6, '#bdbdbd');
       circle(ctx, 0, 1, 11, '#bdbdbd');

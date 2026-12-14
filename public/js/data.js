@@ -45,7 +45,7 @@ const OBST_BY_LEVEL = [
   ['antenna', 'heater', 'cat', 'dish', 'snowman'],
 ];
 
-export const LEVELS = BASE.map((b, i) => {
+const GROUND_LEVELS = BASE.map((b, i) => {
   const speed = 330 + i * 22;
   return {
     ...b,
@@ -66,6 +66,51 @@ export const LEVELS = BASE.map((b, i) => {
   };
 });
 
+// ---------------------------------------------------------------------------
+// Levels 13–18: "Air Shift" — Santa flies the sleigh. Unlocked after level 12.
+export const SKY_THEMES = {
+  airport:  { sky: ['#060a24', '#2a3a78'], ground: ['#2b2f52', '#343a62', '#252a4a'], win: '#ffd27a', far: '#141c46', cloud: 'rgba(170,185,235,0.16)', kind: 'city' },
+  aegean:   { sky: ['#03122e', '#1d4f86'], ground: ['#eef2f8', '#e2e9f3', '#f6f6f6'], win: '#ffc95e', far: '#0b2a55', cloud: 'rgba(200,220,255,0.14)', kind: 'sea', sea: '#0a2c5a' },
+  olympus:  { sky: ['#0a0c22', '#3b3f66'], ground: ['#4a3f3a', '#5a4b42', '#3e3532'], win: '#ffcf70', far: '#1d2140', cloud: 'rgba(120,125,160,0.32)', kind: 'mountain' },
+  forest:   { sky: ['#070816', '#2c1f4a'], ground: ['#2a2238', '#33293f', '#231d30'], win: '#ffb84d', far: '#120f26', cloud: 'rgba(160,140,200,0.14)', kind: 'village' },
+  orbit:    { sky: ['#000004', '#0b0d2a'], ground: [], win: '#9fe8ff', far: '#000', cloud: 'rgba(0,0,0,0)', kind: 'orbit' },
+  final:    { sky: ['#12061e', '#4a1838'], ground: ['#3d2a48', '#46304f', '#33243f'], win: '#ffd27a', far: '#22102c', cloud: 'rgba(255,160,200,0.12)', kind: 'city' },
+};
+
+const SKY_BASE = [
+  { key: 'airport', theme: 'airport', name: { el: 'Προσέγγιση «Ελ. Βενιζέλος»', en: 'Athens Airport Approach' }, tag: { el: 'Ο πύργος ελέγχου δεν σε έχει στο ραντάρ.', en: 'The control tower has no idea who you are.' },
+    hazards: { plane: 3, drone: 3, firework: 2, gull: 2 } },
+  { key: 'aegean', theme: 'aegean', name: { el: 'Μελτέμι στο Αιγαίο', en: 'Meltemi over the Aegean' }, tag: { el: 'Κράτα το σκουφί σου. Και τους τάρανδους.', en: 'Hold on to your hat. And your reindeer.' },
+    hazards: { gull: 4, heli: 3, canadair: 2, flamingo: 2, gust: 2 } },
+  { key: 'olympus', theme: 'olympus', name: { el: 'Όλυμπος', en: 'Mount Olympus' }, tag: { el: 'Ο Δίας δεν πήρε δώρο πέρσι. Και θυμάται.', en: 'Zeus got no gift last year. He remembers.' },
+    hazards: { lightning: 4, eagle: 3, glider: 2, gust: 2, gull: 1 } },
+  { key: 'kalikantzaroi', theme: 'forest', name: { el: 'Η νύχτα των Καλικάντζαρων', en: 'Night of the Kallikantzaroi' }, tag: { el: 'Βγήκαν από τη γη και θέλουν τα δώρα σου.', en: 'Up from underground and after your gifts.' },
+    hazards: { goblin: 4, souvlaki: 2, broom: 2, eagle: 1, firework: 1 } },
+  { key: 'orbit', theme: 'orbit', name: { el: 'Χαμηλή τροχιά', en: 'Low Earth Orbit' }, tag: { el: 'Ο Ρούντολφ φοράει κράνος. Εσύ;', en: 'Rudolph is wearing a helmet. Are you?' },
+    hazards: { satellite: 3, meteor: 4, ufo: 3, junk: 3 } },
+  { key: 'boss', theme: 'final', name: { el: 'Το Ζέπελιν-Λογαριασμός', en: 'The Bill Zeppelin' }, tag: { el: 'Ο τελικός εχθρός: ο λογαριασμός του ρεύματος. Ρίξ’ του μελομακάρονα!', en: 'The final boss: the power bill. Pelt it with melomakarona!' },
+    hazards: { missile: 4, plane: 2, drone: 3, firework: 2 }, boss: true },
+];
+
+const SKY_LEVELS = SKY_BASE.map((b, j) => {
+  const i = 12 + j;
+  return {
+    ...b,
+    index: i,
+    flight: true,
+    theme: SKY_THEMES[b.theme],
+    speed: 300 + j * 14,
+    length: b.boss ? 7600 : 9000 + j * 900,
+    density: 2.0 + j * 0.3, // hazards per 1000px of route
+    targetEvery: [720, 1150],
+    powerEvery: [1250, 1800],
+    trapChance: 0.14,
+  };
+});
+
+export const LEVELS = [...GROUND_LEVELS, ...SKY_LEVELS];
+export const GROUND_COUNT = GROUND_LEVELS.length;
+
 // dur: seconds (0 = instant, -1 = until used)
 export const POWERUPS = {
   freddo:       { dur: 7,  weight: 10, good: true },
@@ -81,11 +126,20 @@ export const POWERUPS = {
   souvlaki:     { dur: 7,  weight: 7,  good: true },
   rudolph:      { dur: 7,  weight: 6,  good: true },
   champagne:    { dur: 4,  weight: 6,  good: true },
+  // Air Shift only (levels 13–18)
+  koulouri:     { dur: 8,  weight: 8,  good: true, air: true },
+  vegglaiko:    { dur: 0,  weight: 6,  good: true, air: true },
+  sano:         { dur: 0,  weight: 6,  good: true, air: true },
+  meli:         { dur: 10, weight: 8,  good: true, air: true },
   pethera:      { dur: 5,  weight: 1,  good: false },
   logariasmos:  { dur: 0,  weight: 1,  good: false },
 };
 
 export const GOOD_POWERUPS = Object.keys(POWERUPS).filter((k) => POWERUPS[k].good);
+// Rooftop levels keep their original list (and so their exact layouts).
+export const GROUND_POWERUPS = GOOD_POWERUPS.filter((k) => !POWERUPS[k].air);
+// Power-ups that make sense in the air.
+export const AIR_POWERUPS = ['freddo', 'tsipouro', 'kourabies', 'flouri', 'mrsclaus', 'mistletoe', 'ouzo', 'bonus', 'rudolph', 'melomakarono', 'koulouri', 'vegglaiko', 'sano', 'meli'];
 export const TRAPS = Object.keys(POWERUPS).filter((k) => !POWERUPS[k].good);
 
 export const OBSTACLES = {

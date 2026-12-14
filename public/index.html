@@ -14,7 +14,9 @@
   <meta property="og:image" content="https://santanight.onecode.win/icons/og.svg" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="Santa Claws" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="preload" href="/fonts/Manrope-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/Manrope-Bold.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/style.css" />
@@ -50,6 +52,8 @@
         <button class="chip" id="btnLang">EN</button>
         <button class="chip" id="btnMode"></button>
         <button class="chip" id="btnMute"></button>
+        <button class="chip" id="btnQr" data-i18n="qr"></button>
+        <button class="chip hidden" id="btnInstall" data-i18n="install"></button>
       </div>
     </div>
     <footer class="foot">
@@ -68,6 +72,7 @@
         <li>🏠 <span data-i18n="ctrlChimney"></span></li>
         <li>🐈‍⬛ <span data-i18n="ctrlStomp"></span></li>
         <li>🛷 <span data-i18n="ctrlGoal"></span></li>
+        <li>✈️ <span data-i18n="ctrlFlight"></span></li>
       </ul>
       <h2 data-i18n="goodItems"></h2>
       <div class="pu-grid" id="puGood"></div>
@@ -142,6 +147,38 @@
       <button class="btn primary" id="btnAgain" data-i18n="again"></button>
       <button class="btn ghost" id="btnMenu" data-i18n="menu"></button>
       <p class="brand-end"><img src="/brand/onecode-logo.svg" alt="OneCode" class="logo small" /> <span data-i18n="footer"></span></p>
+    </div>
+  </section>
+
+  <!-- SHARE (score card + QR) -->
+  <section id="share" class="screen dim">
+    <div class="panel wide share-panel">
+      <canvas id="shareCard" class="share-card" width="1080" height="1350" aria-label="Score card"></canvas>
+      <div class="share-side">
+        <h2 data-i18n="shareTitle"></h2>
+        <p class="note" data-i18n="shareNote"></p>
+        <button class="btn primary" id="btnShareImg" data-i18n="shareImage"></button>
+        <div class="row">
+          <button class="btn" id="btnDownload" data-i18n="download"></button>
+          <button class="btn" id="btnCopy" data-i18n="copyLink"></button>
+        </div>
+        <button class="btn ghost" id="btnShareBack" data-i18n="back"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- INSTALL HELP -->
+  <section id="install" class="screen dim">
+    <div class="panel">
+      <img src="/icons/apple-touch-icon.png" alt="" class="app-icon" width="72" height="72" />
+      <h2 data-i18n="installTitle"></h2>
+      <ol class="steps" id="installIos">
+        <li data-i18n="installIos1"></li>
+        <li data-i18n="installIos2"></li>
+        <li data-i18n="installIos3"></li>
+      </ol>
+      <p class="note" id="installOther" data-i18n="installOther"></p>
+      <button class="btn" data-back data-i18n="back"></button>
     </div>
   </section>
 

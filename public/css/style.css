@@ -250,6 +250,9 @@ body.ny .title .t2 { color: var(--gold); }
 .level-btn b { font-size: 22px; }
 .level-btn span { font-size: 12px; font-weight: 600; }
 .level-btn:disabled { filter: grayscale(0.8) brightness(0.6); cursor: default; }
+.level-sep { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; justify-content: center; margin-top: 8px; }
+.level-sep b { color: var(--gold); font-size: 16px; }
+.level-sep span { color: var(--muted); font-size: 12px; }
 
 /* Leaderboard */
 .tabs { display: flex; gap: 6px; justify-content: center; }
@@ -319,6 +322,28 @@ body.ny .title .t2 { color: var(--gold); }
   background: rgba(0, 0, 0, 0.8); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 50;
 }
 
+/* Share card */
+.share-panel { flex-direction: row; align-items: center; gap: 18px; width: min(760px, 100%); }
+.share-card {
+  width: min(300px, 42vh * 0.8);
+  aspect-ratio: 1080 / 1350;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  flex: none;
+  background: #19162e;
+}
+.share-side { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+@media (max-width: 620px) and (min-height: 521px) {
+  .share-panel { flex-direction: column; }
+  .share-card { width: min(260px, 70vw, 38vh); }
+}
+
+/* Install help */
+.app-icon { width: 72px; height: 72px; border-radius: 16px; margin: 0 auto; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+.steps { text-align: left; margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; }
+.steps li::marker { color: var(--brand-light); font-weight: 800; }
+
 @media (max-height: 520px) {
   .screen { justify-content: flex-start; }
   .panel { padding: 12px 16px; gap: 7px; }
@@ -335,4 +360,6 @@ body.ny .title .t2 { color: var(--gold); }
   .submit-form input { min-height: 40px; padding: 6px 10px; }
   h2 { font-size: 19px; margin: 2px 0; }
   .brand-end { display: none; }
+  .share-card { width: min(240px, 78vh * 0.8); }
+  .app-icon { width: 48px; height: 48px; }
 }

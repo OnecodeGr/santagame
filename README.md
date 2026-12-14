@@ -5,8 +5,9 @@ Mobile-first, Greek/English, graphics drawn on canvas, original OneCode soundtra
 
 ## Gameplay
 - **12 progressive levels** across Greece: Koukaki → Plaka → Exarcheia → Piraeus → Ladadika → Patras → Nafplio → Mykonos → Arachova → Chania → Kolonaki → Syntagma. Each has its own landmark, palette, speed, gaps and enemies. Layouts are fixed-seed, so every player gets the same course (fair leaderboard).
+- **Air Shift, levels 13–18** (unlocked after level 12): Santa flies the sleigh. Athens Airport Approach → Meltemi over the Aegean → Mount Olympus → Night of the Kallikantzaroi → Low Earth Orbit → **The Bill Zeppelin** (boss). Hold = climb, release = sink, every tap throws a melomakarono. Fly low over chimneys to drop gifts (in orbit: fly through docking rings). Hazards include airliners, helicopters, Canadair water drops, gusts, Zeus' lightning, eagles, hang-gliders, kallikantzaroi, flying souvlaki, the mother-in-law on a broom, satellites, meteors, UFOs that steal gifts, space junk and cartoon missiles. Each reindeer is a life, and each flight level starts with at least 3. Code: `public/js/flight.js`.
 - **Controls:** tap / Space = jump, tap again = double jump, hold = glide with the sack. Jump **over chimneys** to drop gifts (+100), stomp cats / pigeons / drones (+50). 3 lives, max 5.
-- **13 power-ups + 2 traps:** Freddo Espresso (turbo ×2), Tsipouro (invincible but wobbly), Melomakarono (+1 life), Kourabies (sugar shield), Flouri (×3), Rakomelo (magnet), Text from Mrs Claus 😏 (super speed), Mistletoe (slow-mo), Ouzo (low gravity), Christmas Bonus (+1000), 4am Souvlaki (giant mode), Rudolph Drives (autopilot), Champagne (flight). Traps: Mother-in-law (slow, ½ points), Electricity bill (−300).
+- **13 power-ups + 2 traps:** Freddo Espresso (turbo ×2), Tsipouro (invincible but wobbly), Melomakarono (+1 life), Kourabies (sugar shield), Flouri (×3), Rakomelo (magnet), Text from Mrs Claus 😏 (super speed), Mistletoe (slow-mo), Ouzo (low gravity), Christmas Bonus (+1000), 4am Souvlaki (giant mode), Rudolph Drives (autopilot), Champagne (flight). Traps: Mother-in-law (slow, ½ points), Electricity bill (−300). Air Shift adds Thessaloniki Koulouri (triple shot), Sparkler (clears the screen), Hay (+1 reindeer) and Cretan Honey (magnet).
 - **New Year mode:** turns on automatically from Dec 31 to Jan 7 (or with the menu toggle / `?ny=1`). It adds fireworks, a party hat, more champagne and lucky coins, Auld Lang Syne, a countdown to midnight and a **separate leaderboard season** (`ny-2027`).
 - **Leaderboard:** one global board per season (`xmas-2026`, `ny-2027`) with *All time* / *Today* (Athens time) tabs, showing each player's best score. The **Levels** screen offers practice runs that don't submit scores.
 
@@ -44,6 +45,11 @@ npm run dev          # http://localhost:8787
 
 ## Anti-cheat (light)
 Each run gets an HMAC-signed token from `/api/run`. A score is accepted only with a valid token, once per run, if it is plausible for the elapsed time, and within a per-IP rate limit. Names are sanitized and run through a small Greek/English profanity filter. This is enough for a holiday game, but it is not a guarantee.
+
+## Install & share
+
+- **Install as an app:** `manifest.webmanifest` + `public/sw.js` make the game installable. Chrome/Edge/Android show the native install prompt from the menu's *📲 Install* chip; on iPhone/iPad the chip opens Add-to-Home-Screen instructions. The service worker is network-first (new deploys show up immediately) and never caches `/api/*` or `/audio/*`.
+- **Share card with QR:** *📱 QR* in the menu (invitation) and *Share* on the game-over screen (with the score) draw a 1080×1350 PNG in `public/js/share.js`, with a QR code (`public/brand/qr-santanight.svg`) that opens https://santanight.onecode.win. It can be shared as an image, downloaded, or the link copied.
 
 ## Music
 | Where | Track |
