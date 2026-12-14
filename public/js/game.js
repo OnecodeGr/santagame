@@ -231,7 +231,7 @@ export class Game {
     this.run = { score: 0, lives: 3, practice, startLevel, maxLevel: startLevel };
     this.loadLevel(startLevel);
     this.state = 'playing';
-    this.hint = { text: t('hintControls'), t: 4 };
+    this.hint = this.L.flight ? { text: t('hintFlight'), t: 5 } : { text: t('hintControls'), t: 4 };
   }
 
   loadLevel(idx) {
@@ -799,7 +799,7 @@ export class Game {
         this.sfx.play('firework');
         break;
       default:
-        e[type] = def.dur;
+        e[type] = Math.max(e[type] || 0, def.dur); // picking it up again never shortens it
     }
     this.sfx.play(def.good ? 'power' : 'trap');
     this.toast = { type, t: 2.8, good: def.good };
@@ -828,6 +828,13 @@ export class Game {
     const s = this.s;
     for (const p of this.parts) {
       p.life -= dt;
+      if (p.kind === 'bagfly') {
+        p.tx = s.x - 22;
+        p.ty = s.y - 18;
+        p.x += (p.tx - p.x) * Math.min(1, dt * 12);
+        p.y += (p.ty - p.y) * Math.min(1, dt * 12);
+        continue;
+      }
       if (p.kind === 'gift') {
         const k = 1 - p.life / p.max;
         p.x = p.x + (p.tx - p.x) * Math.min(1, k * 0.4 + dt * 8);
@@ -1252,6 +1259,12 @@ export class Game {
         this.flyDrawDeer(ctx, 0, 0, false, 0);
         ctx.restore();
       } else if (p.kind === 'bill') drawIcon(ctx, 'logariasmos', p.x, p.y, 10);
+      else if (p.kind === 'bagfly') {
+        const k = Math.max(0.15, a);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.scale(k, k); ctx.rotate((1 - a) * 6); ctx.translate(-p.x, -p.y);
+        this.flyDrawHazard(ctx, { type: p.type, x: p.x, y: p.y, ph: 0, t: 0 });
+        ctx.restore();
+      }
       else if (p.kind === 'bubble') {
         ctx.strokeStyle = 'rgba(255,255,255,0.8)';
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.stroke();
