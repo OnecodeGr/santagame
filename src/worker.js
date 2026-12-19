@@ -4,8 +4,16 @@
 //   POST /api/run          -> { runId, ts, sig }   signed token issued when a run starts
 //   POST /api/score        -> { rank, best }       submit a finished run
 //   GET  /api/leaderboard  -> { rows: [...] }      ?season=xmas-2026&scope=all|today&pid=<player id>
+//   GET  /api/legend       -> { legend }           ?pid=<player id>
+//   POST /api/legend       -> { legend }           claim legend status after finishing levels 1–18
+//
+// Seasons: xmas-YYYY, ny-YYYY (levels 1–18) and night-YYYY (Endless Night, legends only,
+// where "level" is the wave reached).
 
-const SEASON_RE = /^(xmas|ny)-20\d\d$/;
+const SEASON_RE = /^(xmas|ny|night)-20\d\d$/;
+const STORY_RE = /^(xmas|ny)-20\d\d$/;
+const MAX_WAVE = 999;
+const LEGEND_MIN_SECONDS = 300; // nobody clears 18 levels faster than this
 const PID_RE = /^[A-Za-z0-9-]{8,64}$/;
 const MAX_LEVEL = 18;
 const DAY = 86_400_000;
@@ -91,8 +99,10 @@ async function handleApi(request, env, url) {
 
     if (!SEASON_RE.test(season) || !PID_RE.test(playerId)) return json({ error: 'invalid' }, 400);
     if (!Number.isFinite(score) || score < 0 || score > 5_000_000) return json({ error: 'invalid' }, 400);
-    if (!Number.isFinite(level) || level < 1 || level > MAX_LEVEL) return json({ error: 'invalid' }, 400);
+    const night = season.startsWith('night-');
+    if (!Number.isFinite(level) || level < 1 || level > (night ? MAX_WAVE : MAX_LEVEL)) return json({ error: 'invalid' }, 400);
     if (!(await hmacVerify(secret, `${runId}.${ts}.${season}`, sig))) return json({ error: 'token' }, 403);
+    if (night && !(await isLegend(env, playerId))) return json({ error: 'legend' }, 403);
 
     const now = Date.now();
     const elapsed = (now - ts) / 1000;
@@ -167,7 +177,43 @@ async function handleApi(request, env, url) {
     return json({ rows, season, scope }, 200, { 'cache-control': 'no-store' });
   }
 
+  if (path === '/api/legend' && request.method === 'GET') {
+    if (!env.DB) return json({ error: 'nodb' }, 503);
+    const pid = url.searchParams.get('pid') || '';
+    if (!PID_RE.test(pid)) return json({ error: 'invalid' }, 400);
+    return json({ legend: await isLegend(env, pid) }, 200, { 'cache-control': 'no-store' });
+  }
+
+  if (path === '/api/legend' && request.method === 'POST') {
+    if (!env.DB) return json({ error: 'nodb' }, 503);
+    const b = await readJson(request);
+    const season = String(b.season || '');
+    const runId = String(b.runId || '');
+    const ts = Number(b.ts);
+    const sig = String(b.sig || '');
+    const playerId = String(b.playerId || '');
+    if (!STORY_RE.test(season) || !PID_RE.test(playerId)) return json({ error: 'invalid' }, 400);
+    if (Number(b.level) !== MAX_LEVEL || b.won !== true) return json({ error: 'invalid' }, 400);
+    if (!(await hmacVerify(secret, `${runId}.${ts}.${season}`, sig))) return json({ error: 'token' }, 403);
+    const elapsed = (Date.now() - ts) / 1000;
+    if (elapsed < LEGEND_MIN_SECONDS || elapsed > 6 * 3600) return json({ error: 'token' }, 403);
+    await env.DB
+      .prepare('INSERT OR IGNORE INTO legends (player_id, created_at, source) VALUES (?1, ?2, ?3)')
+      .bind(playerId, Date.now(), `run:${runId}`)
+      .run();
+    return json({ legend: true });
+  }
+
   return json({ error: 'not_found' }, 404);
+}
+
+async function isLegend(env, pid) {
+  try {
+    const row = await env.DB.prepare('SELECT 1 AS ok FROM legends WHERE player_id = ?1').bind(pid).first();
+    return !!row;
+  } catch {
+    return false; // table not created yet
+  }
 }
 
 function cleanName(raw) {

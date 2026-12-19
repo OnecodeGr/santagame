@@ -363,3 +363,34 @@ body.ny .title .t2 { color: var(--gold); }
   .share-card { width: min(240px, 78vh * 0.8); }
   .app-icon { width: 48px; height: 48px; }
 }
+
+/* Legend of the Shift */
+.banner-line { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; align-items: center; }
+.play-row .btn.night { font-size: 18px; }
+.legend-badge {
+  margin: 0;
+  font-weight: 800; font-size: 13px; letter-spacing: 0.04em;
+  color: #1d1400;
+  background: linear-gradient(90deg, #fff3b0, #ffd54f 40%, #d4a017);
+  border-radius: 999px; padding: 4px 14px;
+}
+.btn.night {
+  background: linear-gradient(135deg, #1d2259, #3a1150 60%, #cc3675);
+  border-color: rgba(255, 213, 79, 0.55);
+  box-shadow: 0 0 18px rgba(204, 54, 117, 0.35);
+}
+.btn.night:hover { filter: brightness(1.12); }
+.btn.gold, .chip.gold {
+  background: linear-gradient(135deg, #fff3b0, #ffd54f 45%, #d4a017);
+  color: #1d1400; border-color: #ffd54f;
+}
+.btn.gold:hover { filter: brightness(1.06); }
+.legend-new {
+  display: grid; gap: 6px; text-align: center;
+  border: 1px solid rgba(255, 213, 79, 0.6);
+  background: rgba(255, 213, 79, 0.1);
+  border-radius: 12px; padding: 10px 12px;
+}
+.legend-new b { color: var(--gold); font-size: 17px; }
+.legend-new span { font-size: 13px; color: var(--text); }
+#boardModes { margin-bottom: 6px; }

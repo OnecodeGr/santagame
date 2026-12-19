@@ -33,7 +33,10 @@ function spaced(ctx, px) {
   if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px';
 }
 
-/** opts: { score?, level?, season?, name?, ny? }  — no score means an invitation card. */
+/**
+ * opts: { score?, level?, season?, name?, ny? }  — no score means an invitation card.
+ * opts.gold: the Legend of the Shift card ({ gold: true, name?, best?, wave? }).
+ */
 export async function renderCard(canvas, opts = {}) {
   const [logo, qr] = await Promise.all([img('/brand/onecode-logo.svg'), img('/brand/qr-santanight.svg')]);
   try {
@@ -47,9 +50,9 @@ export async function renderCard(canvas, opts = {}) {
 
   // Night sky
   const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#19162e');
-  sky.addColorStop(0.6, opts.ny ? '#2b1846' : '#24204f');
-  sky.addColorStop(1, '#3a1f4d');
+  sky.addColorStop(0, opts.gold ? '#0b0a1c' : '#19162e');
+  sky.addColorStop(0.6, opts.gold ? '#1d2259' : opts.ny ? '#2b1846' : '#24204f');
+  sky.addColorStop(1, opts.gold ? '#4a1236' : '#3a1f4d');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
 
@@ -141,8 +144,43 @@ export async function renderCard(canvas, opts = {}) {
   ctx.fillText(sub, W / 2 + 5, 365);
   spaced(ctx, 0);
 
-  // Middle: score or invitation
-  if (hasScore) {
+  // Middle: legend, score or invitation
+  if (opts.gold) {
+    const gold = ctx.createLinearGradient(0, 440, 0, 560);
+    gold.addColorStop(0, '#fff6c8');
+    gold.addColorStop(0.5, '#ffd54f');
+    gold.addColorStop(1, '#c99a00');
+    ctx.font = F(800, 96);
+    ctx.fillText('😎🎅🏆', W / 2, 500);
+    let size = 84;
+    spaced(ctx, 4);
+    ctx.font = F(800, size);
+    while (ctx.measureText(t('cardLegend')).width > W - 120 && size > 50) ctx.font = F(800, (size -= 4));
+    ctx.fillStyle = '#7a5a00';
+    ctx.fillText(t('cardLegend'), W / 2, 612);
+    ctx.fillStyle = gold;
+    ctx.shadowColor = 'rgba(255,213,79,0.5)';
+    ctx.shadowBlur = 36;
+    ctx.fillText(t('cardLegend'), W / 2, 606);
+    ctx.shadowBlur = 0;
+    spaced(ctx, 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = F(700, 40);
+    ctx.fillText(t('cardLegendSub'), W / 2, 670);
+    if (opts.name) {
+      ctx.fillStyle = '#ff6ba4';
+      ctx.font = F(800, 54);
+      ctx.fillText(opts.name, W / 2, 742);
+    }
+    const lines = [];
+    if (opts.best) lines.push(`${t('cardLegendBest')}: ${fmt(opts.best)}`);
+    if (opts.wave) lines.push(t('cardLegendNight', { n: opts.wave }));
+    if (lines.length) {
+      ctx.fillStyle = '#ffd54f';
+      ctx.font = F(700, 34);
+      ctx.fillText(lines.join(' · '), W / 2, opts.name ? 800 : 760);
+    }
+  } else if (hasScore) {
     ctx.fillStyle = '#ff6ba4';
     ctx.font = F(800, 38);
     spaced(ctx, 6);
@@ -195,6 +233,21 @@ export async function renderCard(canvas, opts = {}) {
   ctx.fillStyle = '#a9b2d6';
   ctx.font = F(600, 28);
   ctx.fillText(t('footer') + ' · onecode.gr', W / 2, 1318);
+
+  if (opts.gold) {
+    const fr = ctx.createLinearGradient(0, 0, W, H);
+    fr.addColorStop(0, '#fff3b0');
+    fr.addColorStop(0.35, '#d4a017');
+    fr.addColorStop(0.65, '#ffe27a');
+    fr.addColorStop(1, '#a87b00');
+    ctx.strokeStyle = fr;
+    ctx.lineWidth = 14;
+    rrect(ctx, 22, 22, W - 44, H - 44, 36);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    rrect(ctx, 42, 42, W - 84, H - 84, 26);
+    ctx.stroke();
+  }
   return canvas;
 }
 

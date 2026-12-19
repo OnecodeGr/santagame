@@ -1,9 +1,9 @@
 // Santa Claws: Night Shift — game engine (canvas, no external assets).
 
-import { LEVELS, POWERUPS, GROUND_POWERUPS, TRAPS, OBSTACLES, FLYERS, GROUND_COUNT } from './data.js';
+import { LEVELS, POWERUPS, GROUND_POWERUPS, TRAPS, OBSTACLES, FLYERS, GROUND_COUNT, nightDef } from './data.js';
 import { t, tl, fmt } from './i18n.js';
 import { drawIcon, drawHeart, drawGift } from './icons.js';
-import { genFlight, FlightMixin } from './flight.js';
+import { genFlight, genNight, FlightMixin, WAVE_LEN } from './flight.js';
 
 export const VIEW_H = 540;
 const GRAV = 2400;
@@ -20,6 +20,11 @@ const GIFT_COLORS = [['#e53935', '#ffd54f'], ['#1e88e5', '#ffffff'], ['#43a047',
 const LIGHT_COLORS = ['#ff4d4d', '#ffd84d', '#4dff88', '#4dc3ff', '#ff7ae0'];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+// Legend of the Shift: OneCode pink & navy instead of the classic red & white.
+const LOOK = {
+  classic: { main: '#d32f2f', dark: '#c62828', trim: '#fafafa', legs: '#b71c1c' },
+  legend: { main: '#cc3675', dark: '#a3285c', trim: '#1d2259', legs: '#1d2259' },
+};
 
 export function mulberry32(a) {
   return function () {
@@ -184,6 +189,8 @@ export class Game {
     this.sfx = sfx;
     this.hooks = hooks;
     this.ny = false;
+    this.legend = false;
+    this.assist = false;
     this.time = 0;
     this.holding = false;
     this.state = 'demo';
@@ -213,6 +220,17 @@ export class Game {
     this.oy = (ch - VIEW_H * this.scale) / 2;
   }
 
+  setLegend(v) {
+    this.legend = !!v;
+  }
+
+  toggleAssist() {
+    this.assist = !this.assist;
+    if (this.assist && this.run) this.run.assisted = true;
+    this.sfx.play(this.assist ? 'power' : 'trap');
+    return this.assist;
+  }
+
   setNewYear(ny) {
     this.ny = ny;
     if (this.state === 'demo') this.startDemo();
@@ -227,17 +245,19 @@ export class Game {
     this.effects.rudolph = Infinity;
   }
 
-  newRun({ startLevel = 0, practice = false } = {}) {
-    this.run = { score: 0, lives: 3, practice, startLevel, maxLevel: startLevel };
-    this.loadLevel(startLevel);
+  newRun({ startLevel = 0, practice = false, endless = false } = {}) {
+    this.run = { score: 0, lives: endless ? MAX_LIVES : 3, practice, startLevel, maxLevel: startLevel, endless, assisted: this.assist };
+    if (endless) this.loadLevel(LEVELS.length - 1, nightDef());
+    else this.loadLevel(startLevel);
     this.state = 'playing';
-    this.hint = this.L.flight ? { text: t('hintFlight'), t: 5 } : { text: t('hintControls'), t: 4 };
+    if (endless) this.hint = { text: t('nightIntro'), t: 5 };
+    else this.hint = this.L.flight ? { text: t('hintFlight'), t: 5 } : { text: t('hintControls'), t: 4 };
   }
 
-  loadLevel(idx) {
+  loadLevel(idx, def = LEVELS[idx]) {
     this.levelIdx = idx;
-    this.def = LEVELS[idx];
-    this.L = this.def.flight ? genFlight(this.def, idx, this.ny) : genLevel(this.def, idx, this.ny);
+    this.def = def;
+    this.L = def.endless ? genNight(def, this.ny) : def.flight ? genFlight(def, idx, this.ny) : genLevel(def, idx, this.ny);
     const r0 = this.L.flight ? { y: 230 } : this.L.roofs[0];
     this.s = { x: 0, y: r0.y, px: 0, py: r0.y, vy: 0, onGround: true, jumps: 0, coyote: 0, buffer: 0, glide: 0, gliding: false, invuln: 0, scale: 1, rocket: false };
     this.effects = {};
@@ -284,9 +304,11 @@ export class Game {
     return {
       won,
       score: Math.floor(this.run.score),
-      level: this.levelIdx + 1,
+      level: this.run.endless ? this.L.gen.wave : this.levelIdx + 1,
       practice: this.run.practice,
       startLevel: this.run.startLevel,
+      endless: !!this.run.endless,
+      assisted: !!(this.run.assisted || this.assist),
     };
   }
 
@@ -397,7 +419,7 @@ export class Game {
 
   invincible() {
     const e = this.effects;
-    return this.state === 'demo' || !!(e.tsipouro || e.mrsclaus || e.souvlaki || e.rudolph || e.champagne);
+    return this.state === 'demo' || this.assist || !!(e.tsipouro || e.mrsclaus || e.souvlaki || e.rudolph || e.champagne);
   }
 
   supportAt(x, hw) {
@@ -694,7 +716,7 @@ export class Game {
       this.respawn();
       return;
     }
-    if (this.state === 'clearing') {
+    if (this.state === 'clearing' || this.assist) {
       this.respawn();
       return;
     }
@@ -1549,6 +1571,8 @@ export class Game {
     ctx.scale(sc, sc);
     const e = this.effects;
     const run = s.onGround ? Math.sin(s.x / 14) : 0;
+    const look = this.legend ? LOOK.legend : LOOK.classic;
+    if (this.assist && this.state !== 'demo') this.drawHalo(ctx, 3, -66);
 
     // rocket bottle
     if (s.rocket) {
@@ -1581,7 +1605,7 @@ export class Game {
     ctx.beginPath(); ctx.arc(-17, -36, sackR, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#5d3d26'; ctx.fillRect(-20, -38 - sackR, 6, 6);
     // legs / boots
-    ctx.fillStyle = '#b71c1c';
+    ctx.fillStyle = look.legs;
     if (s.onGround) {
       ctx.fillRect(-9 + run * 6, -20, 8, 12);
       ctx.fillRect(1 - run * 6, -20, 8, 12);
@@ -1594,18 +1618,19 @@ export class Game {
       ctx.fillRect(-12, -12, 12, 7); ctx.fillRect(0, -14, 12, 7);
     }
     // body
-    ctx.fillStyle = '#d32f2f';
+    ctx.fillStyle = look.main;
     ctx.beginPath();
     ctx.moveTo(-16, -20); ctx.lineTo(-14, -42); ctx.quadraticCurveTo(0, -50, 14, -42); ctx.lineTo(17, -20); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fafafa'; ctx.fillRect(-17, -23, 34, 5);
+    ctx.fillStyle = look.trim; ctx.fillRect(-17, -23, 34, 5);
+    if (this.legend) { ctx.fillStyle = '#1d2259'; ctx.fillRect(-4, -44, 3, 21); ctx.fillRect(3, -44, 3, 21); }
     ctx.fillStyle = '#1b1b1b'; ctx.fillRect(-16, -31, 33, 5);
     ctx.fillStyle = '#ffd54f'; ctx.fillRect(-3, -32, 8, 7);
     ctx.fillStyle = '#1b1b1b'; ctx.fillRect(-1, -30, 4, 3);
     // arm
     const arm = s.onGround ? Math.sin(s.x / 14) * 0.6 : -1.2;
     ctx.save(); ctx.translate(6, -38); ctx.rotate(arm);
-    ctx.fillStyle = '#c62828'; ctx.fillRect(-3, 0, 7, 15);
-    ctx.fillStyle = '#fafafa'; ctx.fillRect(-3, 13, 7, 3);
+    ctx.fillStyle = look.dark; ctx.fillRect(-3, 0, 7, 15);
+    ctx.fillStyle = look.trim; ctx.fillRect(-3, 13, 7, 3);
     ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(0.5, 19, 4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     // head
@@ -1621,7 +1646,8 @@ export class Game {
     ctx.fillStyle = '#e0e0e0'; ctx.fillRect(2, -46, 9, 3);
     // eye & nose
     ctx.fillStyle = '#1b1b1b';
-    if (e.tsipouro) { ctx.fillRect(6, -54, 4, 1.5); } else { ctx.fillRect(7, -55, 2, 3); }
+    if (this.legend) this.drawShades(ctx, 0, -58);
+    else if (e.tsipouro) { ctx.fillRect(6, -54, 4, 1.5); } else { ctx.fillRect(7, -55, 2, 3); }
     ctx.fillStyle = e.tsipouro || e.rudolph ? '#ff3b3b' : '#e57373';
     ctx.beginPath(); ctx.arc(11, -50, 2.6, 0, Math.PI * 2); ctx.fill();
     // hat
@@ -1633,14 +1659,31 @@ export class Game {
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(4, -85, 4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fafafa'; ctx.fillRect(-7, -61, 21, 4);
     } else {
-      ctx.fillStyle = '#d32f2f';
+      ctx.fillStyle = look.main;
       const flop = Math.sin(this.time * 6) * 2;
       ctx.beginPath(); ctx.moveTo(-7, -58); ctx.quadraticCurveTo(-4, -76, -16 + flop, -70); ctx.lineTo(13, -58); ctx.fill();
-      ctx.fillStyle = '#fafafa';
+      ctx.fillStyle = look.trim;
       ctx.fillRect(-8, -61, 23, 5);
+      ctx.fillStyle = '#fafafa';
       ctx.beginPath(); ctx.arc(-17 + flop, -69, 4.2, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+  }
+
+  // Black sunglasses for the Legend look. (x, y) = top-left of the frame.
+  drawShades(ctx, x, y) {
+    ctx.fillStyle = '#0b0b10';
+    roundRect(ctx, x, y, 15, 6, 2); ctx.fill();
+    ctx.fillRect(x - 6, y + 1, 7, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(x + 3, y + 1, 3, 1.5);
+    ctx.fillRect(x + 10, y + 1, 2, 1.5);
+  }
+
+  drawHalo(ctx, x, y) {
+    ctx.strokeStyle = `rgba(255,214,79,${0.55 + Math.sin(this.time * 5) * 0.2})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(x, y, 11, 3.5, 0, 0, Math.PI * 2); ctx.stroke();
   }
 
   drawSnow(ctx) {
@@ -1674,14 +1717,15 @@ export class Game {
     }
     ctx.font = '600 13px Manrope, system-ui, sans-serif';
     ctx.fillStyle = '#cfd8ff';
-    ctx.fillText(`${t('levelShort', { n: this.levelIdx + 1 })} · ${tl(this.def.name)}`, pad, pad + 44);
-    const prog = clamp(this.s.x / this.L.finishX, 0, 1);
+    const lvText = this.L.endless ? t('waveShort', { n: this.L.gen.wave }) : t('levelShort', { n: this.levelIdx + 1 });
+    ctx.fillText(`${lvText} · ${tl(this.def.name)}`, pad, pad + 44, 214);
+    const prog = this.L.endless ? (this.s.x % WAVE_LEN) / WAVE_LEN : clamp(this.s.x / this.L.finishX, 0, 1);
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
     roundRect(ctx, pad, pad + 51, 210, 7, 4); ctx.fill();
     ctx.fillStyle = '#ffd54f';
     roundRect(ctx, pad, pad + 51, Math.max(7, 210 * prog), 7, 4); ctx.fill();
     // santa marker
-    ctx.fillStyle = '#d32f2f';
+    ctx.fillStyle = this.legend ? '#cc3675' : '#d32f2f';
     ctx.beginPath(); ctx.arc(pad + 210 * prog, pad + 54.5, 5, 0, Math.PI * 2); ctx.fill();
     // lives & sack
     for (let i = 0; i < clamp(this.run.lives, 0, MAX_LIVES); i++) drawHeart(ctx, pad + 9 + i * 22, pad + 78, 18);

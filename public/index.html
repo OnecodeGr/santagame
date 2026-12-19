@@ -40,9 +40,15 @@
         <span class="t1">Santa Claws</span>
         <span class="t2" data-i18n="subtitle"></span>
       </h1>
-      <div id="seasonBanner" class="banner"></div>
+      <div class="banner-line">
+        <div id="seasonBanner" class="banner"></div>
+        <span class="legend-badge hidden" id="legendBadge" data-i18n="legendBadge"></span>
+      </div>
       <div id="countdown" class="countdown hidden"></div>
-      <button class="btn primary big" id="btnPlay" data-i18n="play"></button>
+      <div class="row play-row">
+        <button class="btn primary big" id="btnPlay" data-i18n="play"></button>
+        <button class="btn night big hidden" id="btnNight" data-i18n="nightMode"></button>
+      </div>
       <div class="row">
         <button class="btn" id="btnLevels" data-i18n="levels"></button>
         <button class="btn" id="btnBoard" data-i18n="leaderboard"></button>
@@ -53,6 +59,7 @@
         <button class="chip" id="btnMode"></button>
         <button class="chip" id="btnMute"></button>
         <button class="chip" id="btnQr" data-i18n="qr"></button>
+        <button class="chip gold hidden" id="btnGold" data-i18n="goldCard"></button>
         <button class="chip hidden" id="btnInstall" data-i18n="install"></button>
       </div>
     </div>
@@ -96,6 +103,10 @@
   <section id="board" class="screen">
     <div class="panel wide">
       <h2><span data-i18n="leaderboard"></span> <small id="boardSeason"></small></h2>
+      <div class="tabs hidden" id="boardModes">
+        <button class="tab mode active" data-mode="story" data-i18n="boardStory"></button>
+        <button class="tab mode" data-mode="night" data-i18n="boardNight"></button>
+      </div>
       <div class="tabs">
         <button class="tab active" data-scope="all" data-i18n="allTime"></button>
         <button class="tab" data-scope="today" data-i18n="today"></button>
@@ -135,6 +146,11 @@
       <div class="big-score" id="goScore"></div>
       <p class="sub small" id="goMeta"></p>
       <p class="badge hidden" id="goBest" data-i18n="newBest"></p>
+      <div class="legend-new hidden" id="goLegend">
+        <b data-i18n="legendUnlocked"></b>
+        <span data-i18n="legendUnlockedSub"></span>
+        <button class="btn gold" id="btnGoGold" data-i18n="goldCard"></button>
+      </div>
       <form id="submitForm" class="submit-form" autocomplete="off">
         <input id="nameInput" maxlength="18" data-i18n-ph="yourName" enterkeyhint="send" />
         <button class="btn primary" type="submit" id="btnSubmit" data-i18n="submit"></button>
