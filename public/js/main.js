@@ -20,6 +20,8 @@ let lastResult = null;
 let boardScope = 'all';
 let boardMode = 'story';
 let legend = localStorage.getItem('scn_legend') === '1';
+let preview = false; // typing "onecode" on the menu: try the legend extras (this tab only, nothing ranked)
+let typed = '';
 
 const game = new Game($('#game'), sfx, { onLevelClear, onGameOver });
 game.setNewYear(ny);
@@ -53,16 +55,25 @@ function seasonLabel(endless = false) {
 function setLegendState(v) {
   legend = !!v;
   if (legend) localStorage.setItem('scn_legend', '1');
-  game.setLegend(legend);
+  game.setLegend(legend || preview);
   updateLegendUI();
 }
 
 function updateLegendUI() {
-  $('#legendBadge').classList.toggle('hidden', !legend);
-  $('#btnNight').classList.toggle('hidden', !legend);
-  $('#btnGold').classList.toggle('hidden', !legend);
-  $('#boardModes').classList.toggle('hidden', !legend);
-  if (!legend) boardMode = 'story';
+  const on = legend || preview;
+  $('#legendBadge').classList.toggle('hidden', !on);
+  $('#btnNight').classList.toggle('hidden', !on);
+  $('#btnGold').classList.toggle('hidden', !on);
+  $('#boardModes').classList.toggle('hidden', !on);
+  if (!on) boardMode = 'story';
+}
+
+function togglePreview() {
+  preview = !preview;
+  game.setLegend(legend || preview);
+  updateLegendUI();
+  sfx.play(preview ? 'power' : 'click');
+  toast(t(preview ? 'previewOn' : 'previewOff'));
 }
 
 api.legendStatus().then((v) => { if (v) setLegendState(true); });
@@ -188,7 +199,8 @@ function buildLevels() {
 // ---------------------------------------------------------------------------
 // Flow
 async function startRun(startLevel = 0, practice = false, endless = false) {
-  if (endless && !legend) return;
+  if (endless && !legend && !preview) return;
+  if (endless && !legend) practice = true; // preview: plays, but nothing is submitted
   sfx.unlock();
   sfx.play('click');
   show(null);
@@ -274,7 +286,7 @@ function onGameOver(res) {
   msg.textContent = '';
   if (res.practice) {
     form.classList.add('hidden');
-    msg.textContent = t('practiceNote');
+    msg.textContent = res.endless ? t('previewNote') : t('practiceNote');
   } else {
     form.classList.remove('hidden');
     $('#btnSubmit').disabled = res.score <= 0;
@@ -329,7 +341,7 @@ async function openShare(withScore) {
 }
 
 async function openGold() {
-  if (!legend) return;
+  if (!legend && !preview) return;
   sfx.unlock();
   sfx.play('click');
   shareFrom = current || 'menu';
@@ -434,7 +446,7 @@ $('#btnAgain').addEventListener('click', () => {
 });
 $('#btnMenu').addEventListener('click', toMenu);
 $('#btnGoBoard').addEventListener('click', () => {
-  if (legend) boardMode = lastResult && lastResult.endless ? 'night' : 'story';
+  if (legend || preview) boardMode = lastResult && lastResult.endless ? 'night' : 'story';
   openBoard();
 });
 
@@ -574,6 +586,13 @@ document.addEventListener('touchmove', (e) => { if (current === null) e.preventD
 const JUMP_KEYS = new Set(['Space', 'ArrowUp', 'KeyW', 'Enter']);
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
+  if (current === 'menu' && /^Key[A-Z]$/.test(e.code)) {
+    typed = (typed + e.code.slice(3).toLowerCase()).slice(-7);
+    if (typed === 'onecode') {
+      typed = '';
+      togglePreview();
+    }
+  }
   if (JUMP_KEYS.has(e.code)) {
     if (current === null) {
       e.preventDefault();
