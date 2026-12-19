@@ -1,7 +1,7 @@
 // Santa Claws: Night Shift — service worker.
 // Network first (so a new deploy is picked up straight away), with the cached
 // copy as the offline fallback. The API and the music are never cached.
-const CACHE = 'scn-v2';
+const CACHE = 'scn-v3';
 const SHELL = [
   '/', '/css/style.css', '/manifest.webmanifest',
   '/js/main.js', '/js/game.js', '/js/audio.js', '/js/data.js', '/js/i18n.js', '/js/icons.js', '/js/api.js', '/js/share.js', '/js/flight.js',

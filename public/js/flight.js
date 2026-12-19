@@ -234,6 +234,123 @@ export function genFlight(def, idx, ny) {
 }
 
 // ---------------------------------------------------------------------------
+// Endless Night (legends only): the sky is generated chunk by chunk ahead of
+// Santa. Every WAVE_LEN px is a new wave (faster, denser, more kinds of
+// trouble) and every BOSS_EVERY waves a new bill comes to collect.
+// ---------------------------------------------------------------------------
+export const WAVE_LEN = 6000;
+const BOSS_EVERY = 4;
+const AHEAD = 4200;
+const NIGHT_POOL = [
+  ['gull', 'drone', 'plane'],
+  ['goblin', 'eagle', 'firework'],
+  ['broom', 'heli', 'souvlaki', 'glider', 'gust'],
+  ['meteor', 'ufo', 'junk'],
+  ['missile', 'lightning', 'flamingo', 'canadair'],
+];
+const NIGHT_BOSSES = ['nightBoss1', 'nightBoss2', 'nightBoss3'];
+
+function nightBoss(n, at) {
+  const key = NIGHT_BOSSES[n % NIGHT_BOSSES.length];
+  const hp = BOSS_HP + n * 6;
+  return { phase: 'wait', at, hp, max: hp, t: 0, atk: 2, n: 0, x: 0, y: 220, flash: 0, rate: Math.max(0.6, 1 - n * 0.1), nameKey: key, labelKey: key + 'Label' };
+}
+
+export function genNight(def, ny) {
+  const L = {
+    flight: true,
+    endless: true,
+    kind: 'city',
+    ground: [],
+    targets: [],
+    hazards: [],
+    pickups: [],
+    finishX: Infinity,
+    finishY: 220,
+    boss: nightBoss(0, BOSS_EVERY * WAVE_LEN - 300),
+    gen: { rng: rng32(424242 + (ny ? 31337 : 0)), ny, gx: -800, tx: 900, hx: 1150, gfx: 700, px: 1100, ahead: 0, wave: 1, bosses: 0 },
+  };
+  nightExtend(L, def, AHEAD);
+  return L;
+}
+
+function nightExtend(L, def, upto) {
+  const g = L.gen;
+  const rng = g.rng;
+  const R = (a, b) => a + rng() * (b - a);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const th = def.theme;
+  const G = L.ground;
+  const segAt = (x) => {
+    for (let i = G.length - 1; i >= 0; i--) if (G[i].x <= x) return x <= G[i].x + G[i].w ? G[i] : null;
+    return null;
+  };
+  // ground runs a bit further, so everything else has a roof under it
+  while (g.gx < upto + 900) {
+    const w = R(160, 420), y = g.gx < 600 ? R(450, 480) : R(420, 480), gap = R(0, 36);
+    G.push({ x: g.gx, w, y, color: pick(th.ground), seed: Math.floor(rng() * 1e9), tower: g.gx > 600 && rng() < 0.12 });
+    g.gx += w + gap;
+  }
+  while (g.tx < upto) {
+    let sg = segAt(g.tx);
+    if (!sg || sg.x + sg.w - g.tx < 50) sg = G.find((q) => q.x > g.tx);
+    if (!sg) break;
+    if (g.tx - sg.x < 50) g.tx = sg.x + 50 + Math.min(80, sg.w * 0.3);
+    if (!sg.tower) L.targets.push({ kind: 'chimney', x: g.tx, y: sg.y, done: false, crossed: false });
+    g.tx += R(def.targetEvery[0], def.targetEvery[1]);
+  }
+  const boss = L.boss;
+  while (g.hx < upto) {
+    if (boss.phase !== 'wait' || g.hx > boss.at - 700) break; // clear skies for the boss fight
+    const wave = 1 + Math.floor(g.hx / WAVE_LEN);
+    const types = NIGHT_POOL.slice(0, Math.min(NIGHT_POOL.length, wave)).flat();
+    if (g.ny) types.push('firework');
+    const type = pick(types);
+    const n = type === 'gull' || type === 'junk' ? 3 : 1;
+    const first = L.hazards.length;
+    for (let i = 0; i < n; i++) {
+      const h = { type, x: g.hx + i * 46, y: 0, t: 0, ph: rng() * 6, hp: HZ[type].hp || 1, active: false, dead: false, gone: false, deadAt: 0 };
+      HZ[type].init(h, R);
+      if (i > 0) h.y0 = L.hazards[first + i - 1].y0 + R(-40, 40);
+      const floor = (segAt(h.x) || { y: 460 }).y;
+      if (type !== 'lightning' && type !== 'meteor' && type !== 'gust') h.y0 = clamp(h.y0, 70, floor - 70);
+      h.y = h.y0;
+      L.hazards.push(h);
+    }
+    const density = Math.min(5.2, def.density + (wave - 1) * 0.28);
+    g.hx += (1000 / density) * R(0.55, 1.35);
+  }
+  while (g.gfx < upto) {
+    const floor = (segAt(g.gfx) || { y: 470 }).y;
+    const y0 = R(110, Math.max(130, floor - 110));
+    const n = 4 + Math.floor(rng() * 3);
+    const shape = rng();
+    for (let j = 0; j < n; j++) {
+      const yy = shape < 0.5 ? y0 + Math.sin((j / (n - 1)) * Math.PI) * -40 : y0 + j * (shape < 0.75 ? 14 : -14);
+      L.pickups.push({ kind: 'gift', x: g.gfx + j * 38, y: clamp(yy, 70, floor - 60), c: Math.floor(rng() * 5) });
+    }
+    g.gfx += R(520, 900);
+  }
+  while (g.px < upto) {
+    const floor = (segAt(g.px) || { y: 470 }).y;
+    let type;
+    if (rng() < def.trapChance) type = pick(TRAPS);
+    else {
+      let tot = 0;
+      for (const k of AIR_POWERUPS) tot += POWERUPS[k].weight;
+      let r = rng() * tot;
+      type = AIR_POWERUPS[AIR_POWERUPS.length - 1];
+      for (const k of AIR_POWERUPS) { r -= POWERUPS[k].weight; if (r <= 0) { type = k; break; } }
+    }
+    L.pickups.push({ kind: 'power', type, x: g.px, y: R(100, Math.max(120, floor - 100)) });
+    g.px += R(def.powerEvery[0], def.powerEvery[1]);
+  }
+  L.hazards.sort((a, b) => a.x - b.x);
+  L.pickups.sort((a, b) => a.x - b.x);
+  g.ahead = upto;
+}
+
+// ---------------------------------------------------------------------------
 // Game methods mixed into Game.prototype (see game.js). `this` is the Game.
 // ---------------------------------------------------------------------------
 export const FlightMixin = {
@@ -296,6 +413,7 @@ export const FlightMixin = {
       }
     }
     this.fly.cd -= dt;
+    if (L.endless) this.nightStep();
     s.px = s.x;
     s.py = s.y;
     if ((e.rudolph || this.autoplay) && this.state === 'playing') this.flyAuto();
@@ -335,6 +453,46 @@ export const FlightMixin = {
       for (let i = 0; i < 40; i++) this.parts.push({ x: s.x + 120, y: s.y - 40, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 400, life: 1.2, max: 1.2, color: LIGHTS[i % 5], size: 4, g: 500 });
     }
     if (this.run && this.state === 'playing') this.run.score += ((speed * dt) / 10) * this.mult();
+  },
+
+  nightStep() {
+    const L = this.L;
+    const g = L.gen;
+    const s = this.s;
+    if (s.x + AHEAD - 1000 > g.ahead) {
+      nightExtend(L, this.def, s.x + AHEAD);
+      // forget what is far behind
+      const cut = this.camX - 1200;
+      L.hazards = L.hazards.filter((h) => !h.gone && h.x > cut);
+      L.pickups = L.pickups.filter((p) => !p.taken && p.x > cut);
+      L.targets = L.targets.filter((c) => c.x > cut);
+      L.ground = L.ground.filter((q) => q.x + q.w > cut - 400);
+      this.fly.seg = 0;
+    }
+    const wave = 1 + Math.floor(s.x / WAVE_LEN);
+    if (wave > g.wave && this.state === 'playing') {
+      g.wave = wave;
+      this.def.speed = Math.min(430, 310 + (wave - 1) * 9);
+      this.hint = { text: t('waveUp', { n: wave }), t: 2.5 };
+      this.addScore(500, s.x + 40, s.y - 60, true);
+      this.sfx.play('clear');
+      if (this.run) this.run.maxLevel = wave;
+    }
+  },
+
+  nightBossDone() {
+    const L = this.L;
+    const g = L.gen;
+    g.bosses++;
+    const next = Math.max(this.s.x + 2 * WAVE_LEN, (g.bosses + 1) * BOSS_EVERY * WAVE_LEN - 300);
+    L.boss = nightBoss(g.bosses, next);
+    g.hx = Math.max(g.hx, this.s.x + this.viewW + 250);
+    g.ahead = 0; // refill the sky right away
+    this.hint = { text: t('nightBossDown'), t: 2.5 };
+    if (this.run && this.run.lives < MAX_LIVES) {
+      this.run.lives++;
+      this.floaters.push({ x: this.s.x, y: this.s.y - 50, text: '+1 🦌', color: '#ffd08a', t: 1.3 });
+    }
   },
 
   flyShots(dt) {
@@ -616,10 +774,10 @@ export const FlightMixin = {
     b.t += dt;
     b.flash = Math.max(0, b.flash - dt);
     if (b.phase === 'wait') {
-      if (s.x >= this.L.finishX - 260) {
+      if (s.x >= (b.at ?? this.L.finishX - 260)) {
         b.phase = 'enter';
         b.t = 0;
-        this.hint = { text: t('bossIntro'), t: 3.5 };
+        this.hint = { text: t(b.nameKey ? 'nightBossIntro' : 'bossIntro', { b: t(b.nameKey || 'bossName') }), t: 3.5 };
         this.sfx.play('trap');
         this.shake = 10;
       }
@@ -637,8 +795,11 @@ export const FlightMixin = {
       if (Math.random() < 0.6) this.parts.push({ kind: 'bill', x: b.x + (Math.random() - 0.5) * 200, y: b.y, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 300, life: 1.6, max: 1.6, g: 400, rot: Math.random() * 6 });
       b.y += b.t * 60;
       if (b.t > 2.4 && this.state === 'playing') {
-        this.state = 'clearing';
-        this.clearT = 0;
+        if (this.L.endless) this.nightBossDone();
+        else {
+          this.state = 'clearing';
+          this.clearT = 0;
+        }
       }
       return;
     }
@@ -646,7 +807,7 @@ export const FlightMixin = {
     b.atk -= dt;
     if (b.atk <= 0) {
       b.n++;
-      b.atk = Math.max(1.05, 1.7 - (BOSS_HP - b.hp) * 0.03);
+      b.atk = Math.max(1.05, 1.7 - (b.max - b.hp) * 0.03) * (b.rate || 1);
       const sp = this.speed();
       if (b.n % 3 === 0) {
         const dx = Math.max(200, b.x - 120 - s.x);
@@ -824,7 +985,7 @@ export const FlightMixin = {
         for (let r = 0; r < 5; r++) if (hsh(k * 13 + r) > 0.55) ctx.fillRect(x + 8 + (r % 3) * 18, 450 - h + r * 20, 5, 7);
         ctx.globalAlpha = 1;
       }
-      if (this.def.key === 'boss') {
+      if (this.def.key === 'boss' || this.def.key === 'night') {
         const p2 = this.camX * 0.08;
         for (let k = Math.floor(p2 / 900) - 1; k < Math.floor(p2 / 900) + 3; k++) {
           this.drawLandmark(ctx, k % 2 ? 'lycabettus' : 'parthenon', k * 900 - p2 + 400, 380, { land: '#f3d9a0', far: '#1a0d26' });
@@ -1040,6 +1201,9 @@ export const FlightMixin = {
       ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
       ctx.beginPath(); ctx.ellipse(10, -8, 58, 34, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
+    const lg = this.legend;
+    if (lg) this.flyDrawRacerBack(ctx);
+    if (this.assist && this.state !== 'demo') this.drawHalo(ctx, 8, -48);
     // sack
     const sackR = 10 + Math.min(this.sack, 12) * 0.7;
     ctx.fillStyle = '#7b5233';
@@ -1047,13 +1211,14 @@ export const FlightMixin = {
     ctx.fillStyle = '#5d3d26'; ctx.fillRect(-25, -20 - sackR, 6, 6);
     drawGift(ctx, -14, -26, 12, '#1e88e5', '#fff');
     // Santa (upper body)
-    ctx.fillStyle = '#d32f2f';
+    ctx.fillStyle = lg ? '#cc3675' : '#d32f2f';
     ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-4, -26); ctx.quadraticCurveTo(6, -32, 16, -26); ctx.lineTo(18, -4); ctx.fill();
-    ctx.fillStyle = '#fafafa'; ctx.fillRect(-6, -8, 24, 4);
+    ctx.fillStyle = lg ? '#1d2259' : '#fafafa'; ctx.fillRect(-6, -8, 24, 4);
     ctx.fillStyle = '#f5c6a5'; ctx.beginPath(); ctx.arc(8, -34, 8, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fafafa';
     ctx.beginPath(); ctx.moveTo(0, -34); ctx.quadraticCurveTo(0, -18, 9, -19); ctx.quadraticCurveTo(18, -20, 16, -34); ctx.quadraticCurveTo(8, -29, 0, -34); ctx.fill();
-    ctx.fillStyle = '#1b1b1b'; ctx.fillRect(10, -38, 2, 3);
+    if (lg) this.drawShades(ctx, 4, -41);
+    else { ctx.fillStyle = '#1b1b1b'; ctx.fillRect(10, -38, 2, 3); }
     ctx.fillStyle = this.effects.tsipouro ? '#ff3b3b' : '#e57373';
     ctx.beginPath(); ctx.arc(14, -34, 2.4, 0, Math.PI * 2); ctx.fill();
     if (this.ny) {
@@ -1063,14 +1228,20 @@ export const FlightMixin = {
       ctx.fillStyle = '#fafafa'; ctx.fillRect(0, -43, 18, 4);
     } else {
       const flop = Math.sin(this.time * 6) * 2;
-      ctx.fillStyle = '#d32f2f';
+      ctx.fillStyle = lg ? '#cc3675' : '#d32f2f';
       ctx.beginPath(); ctx.moveTo(0, -40); ctx.quadraticCurveTo(2, -56, -12 + flop, -50); ctx.lineTo(17, -40); ctx.fill();
-      ctx.fillStyle = '#fafafa'; ctx.fillRect(-1, -43, 20, 4);
+      ctx.fillStyle = lg ? '#1d2259' : '#fafafa'; ctx.fillRect(-1, -43, 20, 4);
+      ctx.fillStyle = '#fafafa';
       ctx.beginPath(); ctx.arc(-13 + flop, -49, 3.6, 0, Math.PI * 2); ctx.fill();
     }
     // arm with the reins
-    ctx.fillStyle = '#c62828'; ctx.fillRect(14, -22, 14, 6);
+    ctx.fillStyle = lg ? '#a3285c' : '#c62828'; ctx.fillRect(14, -22, 14, 6);
     ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(29, -19, 3.5, 0, Math.PI * 2); ctx.fill();
+    if (lg) {
+      this.flyDrawRacer(ctx);
+      ctx.restore();
+      return;
+    }
     // sleigh body
     ctx.fillStyle = '#b71c1c';
     ctx.beginPath(); ctx.moveTo(-40, -14); ctx.lineTo(28, -12); ctx.quadraticCurveTo(40, -10, 34, 6); ctx.lineTo(-30, 6); ctx.quadraticCurveTo(-46, 2, -40, -14); ctx.fill();
@@ -1082,6 +1253,73 @@ export const FlightMixin = {
     // sparkle trail
     if (Math.random() < 0.5 && this.state !== 'dying') this.parts.push({ x: s.x - 40, y: s.y + 10 + (Math.random() - 0.5) * 8, vx: -60, vy: 10, life: 0.6, max: 0.6, color: Math.random() < 0.5 ? '#fff6c8' : '#ffd54f', size: 2.5, g: 0 });
     ctx.restore();
+  },
+
+  // Legend sleigh, part 1 (behind Santa): neon underglow, rear wing, exhaust flames.
+  flyDrawRacerBack(ctx) {
+    const T = this.time;
+    const ug = ctx.createRadialGradient(0, 20, 4, 0, 20, 64);
+    ug.addColorStop(0, 'rgba(255,80,170,0.55)');
+    ug.addColorStop(1, 'rgba(255,80,170,0)');
+    ctx.fillStyle = ug;
+    ell(ctx, 0, 20, 64, 14);
+    // rear wing
+    ctx.fillStyle = '#1d2259';
+    ctx.fillRect(-47, -20, 4, 12);
+    ctx.fillRect(-39, -20, 4, 12);
+    rrect(ctx, -58, -27, 28, 7, 2); ctx.fill();
+    ctx.fillStyle = '#cc3675'; ctx.fillRect(-58, -27, 5, 7);
+    // twin exhaust flames
+    if (this.state !== 'dying') {
+      for (const ey of [-2, 4]) {
+        const f = 14 + Math.sin(T * 40 + ey) * 5 + Math.random() * 4;
+        ctx.fillStyle = 'rgba(77,195,255,0.85)';
+        ctx.beginPath(); ctx.moveTo(-46, ey - 3); ctx.lineTo(-46 - f, ey); ctx.lineTo(-46, ey + 3); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(-46, ey - 1.5); ctx.lineTo(-46 - f * 0.5, ey); ctx.lineTo(-46, ey + 1.5); ctx.fill();
+      }
+    }
+  },
+
+  // Legend sleigh, part 2 (in front): a low, tuned racing body.
+  flyDrawRacer(ctx) {
+    const s = this.s;
+    // body
+    const body = ctx.createLinearGradient(0, -16, 0, 8);
+    body.addColorStop(0, '#ff5fa2');
+    body.addColorStop(0.5, '#cc3675');
+    body.addColorStop(1, '#8e1f4f');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.moveTo(-46, -12); ctx.lineTo(-8, -15); ctx.lineTo(28, -11); ctx.quadraticCurveTo(50, -7, 48, 3);
+    ctx.lineTo(-40, 8); ctx.quadraticCurveTo(-50, 4, -46, -12);
+    ctx.fill();
+    // racing stripes
+    ctx.fillStyle = '#1d2259';
+    ctx.beginPath(); ctx.moveTo(-46, -6); ctx.lineTo(47, -3); ctx.lineTo(47, 0); ctx.lineTo(-46, -2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(-46, -1); ctx.lineTo(47, 1.5); ctx.lineTo(47, 2.5); ctx.lineTo(-46, 0.5); ctx.fill();
+    // number roundel
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-14, -4, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1d2259';
+    ctx.font = '900 9px Manrope, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('18', -14, -3.5);
+    ctx.textBaseline = 'alphabetic';
+    // side exhaust pipes
+    ctx.fillStyle = '#cfd8dc';
+    ctx.fillRect(-49, -4, 6, 3); ctx.fillRect(-49, 2, 6, 3);
+    // headlight
+    ctx.fillStyle = '#e8fbff';
+    ell(ctx, 44, -3, 3, 2);
+    // chrome runners
+    ctx.strokeStyle = '#d9e3ea'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-40, 15); ctx.lineTo(36, 15); ctx.quadraticCurveTo(52, 15, 48, 3); ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-24, 7); ctx.lineTo(-24, 15); ctx.moveTo(22, 5); ctx.lineTo(22, 15); ctx.stroke();
+    // pink & blue sparks
+    if (Math.random() < 0.6 && this.state !== 'dying') this.parts.push({ x: s.x - 60, y: s.y + (Math.random() - 0.5) * 10, vx: -90, vy: 0, life: 0.5, max: 0.5, color: Math.random() < 0.5 ? '#ff6ba4' : '#4dc3ff', size: 2.5, g: 0 });
   },
 
   flyDrawDeer(ctx, x, y, lead, i) {
@@ -1387,7 +1625,7 @@ export const FlightMixin = {
     ctx.fillStyle = '#d32f2f';
     ctx.font = '900 22px Manrope, system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(t('bossLabel'), x + 12, y + 30);
+    ctx.fillText(t(b.labelKey || 'bossLabel'), x + 12, y + 30, 210);
     ctx.font = '900 18px Manrope, system-ui, sans-serif';
     ctx.fillText('€€€ !!!', x + 30, y - 16);
     // angry face at the front
@@ -1416,7 +1654,7 @@ export const FlightMixin = {
       ctx.fillStyle = 'rgba(255,255,255,0.15)'; rrect(ctx, X, Y + 14, W, 8, 4); ctx.fill();
       ctx.fillStyle = '#f7c600'; rrect(ctx, X, Y + 14, Math.max(8, (W * b.hp) / b.max), 8, 4); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = '800 12px Manrope, system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(t('bossName'), X + W / 2, Y + 9);
+      ctx.fillText(t(b.nameKey || 'bossName'), X + W / 2, Y + 9);
     }
   },
 };

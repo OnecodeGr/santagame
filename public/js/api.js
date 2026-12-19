@@ -82,3 +82,29 @@ export async function leaderboard(season, scope) {
     return { rows, offline: true };
   }
 }
+
+// ---- Legend of the Shift (finished levels 1–18 in one ranked run) ----------
+export async function legendStatus() {
+  try {
+    const r = await fetch(`/api/legend?pid=${encodeURIComponent(playerId())}`);
+    if (!r.ok) return null;
+    const j = await r.json();
+    return !!j.legend;
+  } catch {
+    return null;
+  }
+}
+
+export async function claimLegend(season, run) {
+  if (!run) return false;
+  try {
+    const r = await fetch('/api/legend', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ season, level: 18, won: true, runId: run.runId, ts: run.ts, sig: run.sig, playerId: playerId() }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}

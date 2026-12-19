@@ -13,3 +13,11 @@ CREATE TABLE IF NOT EXISTS scores (
 CREATE INDEX IF NOT EXISTS idx_scores_season_score ON scores (season, score DESC);
 CREATE INDEX IF NOT EXISTS idx_scores_season_player ON scores (season, player_id);
 CREATE INDEX IF NOT EXISTS idx_scores_ip_time ON scores (ip_hash, created_at);
+
+-- Players who finished all 18 levels in one ranked run ("Legend of the Shift").
+-- Unlocks the Endless Night mode and the gold share card.
+CREATE TABLE IF NOT EXISTS legends (
+  player_id  TEXT    PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  source     TEXT    NOT NULL
+);

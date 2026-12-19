@@ -75,6 +75,8 @@ export const SKY_THEMES = {
   forest:   { sky: ['#070816', '#2c1f4a'], ground: ['#2a2238', '#33293f', '#231d30'], win: '#ffb84d', far: '#120f26', cloud: 'rgba(160,140,200,0.14)', kind: 'village' },
   orbit:    { sky: ['#000004', '#0b0d2a'], ground: [], win: '#9fe8ff', far: '#000', cloud: 'rgba(0,0,0,0)', kind: 'orbit' },
   final:    { sky: ['#12061e', '#4a1838'], ground: ['#3d2a48', '#46304f', '#33243f'], win: '#ffd27a', far: '#22102c', cloud: 'rgba(255,160,200,0.12)', kind: 'city' },
+  // Endless Night (legends only): OneCode pink & navy over Athens
+  night:    { sky: ['#05061a', '#3a0f3a'], ground: ['#1d2259', '#232a66', '#181c4a'], win: '#ff8fc0', far: '#14123a', cloud: 'rgba(204,54,117,0.13)', kind: 'city' },
 };
 
 const SKY_BASE = [
@@ -109,6 +111,26 @@ const SKY_LEVELS = SKY_BASE.map((b, j) => {
 });
 
 export const LEVELS = [...GROUND_LEVELS, ...SKY_LEVELS];
+
+// Endless Night: an endless Air Shift for those who finished levels 1–18.
+// A fresh object every run (its speed grows wave by wave).
+export function nightDef() {
+  return {
+    key: 'night',
+    index: GROUND_LEVELS.length + SKY_LEVELS.length,
+    flight: true,
+    endless: true,
+    theme: SKY_THEMES.night,
+    name: { el: 'Ατέλειωτη Νύχτα', en: 'Endless Night' },
+    tag: { el: 'Η βάρδια που δεν τελειώνει ποτέ.', en: 'The shift that never ends.' },
+    speed: 310,
+    length: Infinity,
+    density: 1.8,
+    targetEvery: [720, 1150],
+    powerEvery: [1150, 1700],
+    trapChance: 0.12,
+  };
+}
 export const GROUND_COUNT = GROUND_LEVELS.length;
 
 // dur: seconds (0 = instant, -1 = until used)

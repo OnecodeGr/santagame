@@ -18,9 +18,12 @@ let lastScreen = 'menu';
 let runToken = null;
 let lastResult = null;
 let boardScope = 'all';
+let boardMode = 'story';
+let legend = localStorage.getItem('scn_legend') === '1';
 
 const game = new Game($('#game'), sfx, { onLevelClear, onGameOver });
 game.setNewYear(ny);
+game.setLegend(legend);
 window.__game = game; // handy for debugging
 window.__sfx = sfx;
 
@@ -30,16 +33,39 @@ function isNyPeriod(d = new Date()) {
   return (m === 11 && day >= 31) || (m === 0 && day <= 7);
 }
 
-function season() {
+function xmasYear() {
   const d = new Date();
-  const y = d.getFullYear();
-  return ny ? `ny-${nyYear()}` : `xmas-${d.getMonth() === 0 ? y - 1 : y}`;
+  return d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear();
 }
 
-function seasonLabel() {
-  const [kind, y] = season().split('-');
-  return t(kind === 'ny' ? 'seasonNy' : 'seasonXmas', { y });
+function season(endless = false) {
+  if (endless) return `night-${xmasYear()}`;
+  return ny ? `ny-${nyYear()}` : `xmas-${xmasYear()}`;
 }
+
+function seasonLabel(endless = false) {
+  const [kind, y] = season(endless).split('-');
+  return t(kind === 'night' ? 'seasonNight' : kind === 'ny' ? 'seasonNy' : 'seasonXmas', { y });
+}
+
+// ---------------------------------------------------------------------------
+// Legend of the Shift: finished levels 1–18 in one ranked run.
+function setLegendState(v) {
+  legend = !!v;
+  if (legend) localStorage.setItem('scn_legend', '1');
+  game.setLegend(legend);
+  updateLegendUI();
+}
+
+function updateLegendUI() {
+  $('#legendBadge').classList.toggle('hidden', !legend);
+  $('#btnNight').classList.toggle('hidden', !legend);
+  $('#btnGold').classList.toggle('hidden', !legend);
+  $('#boardModes').classList.toggle('hidden', !legend);
+  if (!legend) boardMode = 'story';
+}
+
+api.legendStatus().then((v) => { if (v) setLegendState(true); });
 
 function show(id) {
   if (id && id !== current) lastScreen = current;
@@ -71,6 +97,7 @@ function refreshTexts() {
   buildHowto();
   buildLevels();
   updateCountdown();
+  updateLegendUI();
 }
 
 function updateCountdown() {
@@ -160,14 +187,15 @@ function buildLevels() {
 
 // ---------------------------------------------------------------------------
 // Flow
-async function startRun(startLevel = 0, practice = false) {
+async function startRun(startLevel = 0, practice = false, endless = false) {
+  if (endless && !legend) return;
   sfx.unlock();
   sfx.play('click');
   show(null);
-  game.newRun({ startLevel, practice });
+  game.newRun({ startLevel, practice, endless });
   sfx.playMusic('game', ny);
   runToken = null;
-  if (!practice) runToken = await api.startRun(season());
+  if (!practice) runToken = await api.startRun(season(endless));
 }
 
 function onLevelClear(st) {
@@ -218,11 +246,25 @@ $('#btnNext').addEventListener('click', () => {
 function onGameOver(res) {
   lastResult = res;
   sfx.playMusic(res.won ? 'victory' : 'menu', ny);
-  $('#goTitle').textContent = res.won ? t('victory') : t('gameOver');
-  $('#goSub').textContent = res.won ? t('victorySub') : t('gameOverSub');
+  if (res.endless) {
+    $('#goTitle').textContent = t('nightOver');
+    $('#goSub').textContent = t('nightOverSub');
+    $('#goMeta').textContent = `${t('reachedWave', { n: res.level })} · ${seasonLabel(true)}`;
+    if (!res.assisted) localStorage.setItem('scn_night_wave', String(Math.max(res.level, Number(localStorage.getItem('scn_night_wave')) || 0)));
+  } else {
+    $('#goTitle').textContent = res.won ? t('victory') : t('gameOver');
+    $('#goSub').textContent = res.won ? t('victorySub') : t('gameOverSub');
+    $('#goMeta').textContent = `${t('reached', { n: res.level })} · ${seasonLabel()}`;
+  }
   $('#goScore').textContent = fmt(res.score);
-  $('#goMeta').textContent = `${t('reached', { n: res.level })} · ${seasonLabel()}`;
-  const bestKey = `scn_best_${season()}`;
+  // Finishing all 18 levels in one ranked run makes you a Legend of the Shift.
+  const madeIt = res.won && !res.practice && !res.endless && !res.assisted && res.startLevel === 0 && res.level === LEVELS.length;
+  $('#goLegend').classList.toggle('hidden', !madeIt);
+  if (madeIt) {
+    if (runToken) api.claimLegend(season(), runToken);
+    setLegendState(true);
+  }
+  const bestKey = `scn_best_${season(res.endless)}`;
   const best = Number(localStorage.getItem(bestKey)) || 0;
   const isBest = !res.practice && res.score > best;
   if (isBest) localStorage.setItem(bestKey, String(res.score));
@@ -253,7 +295,7 @@ $('#submitForm').addEventListener('submit', async (ev) => {
   localStorage.setItem('scn_name', name);
   $('#btnSubmit').disabled = true;
   msg.textContent = t('submitting');
-  const r = await api.submitScore({ name, score: lastResult.score, level: lastResult.level, season: season() }, runToken);
+  const r = await api.submitScore({ name, score: lastResult.score, level: lastResult.level, season: season(lastResult.endless) }, runToken);
   if (r.error) {
     msg.textContent = r.error === 'rate' ? t('rateError') : t('submitError');
     $('#btnSubmit').disabled = false;
@@ -270,6 +312,7 @@ let shareFrom = 'menu';
 let shareOpts = {};
 
 function shareText() {
+  if (shareOpts.gold) return t('goldText');
   return shareOpts.score != null ? t('shareText', { s: fmt(shareOpts.score) }) : t('inviteText');
 }
 
@@ -279,8 +322,21 @@ async function openShare(withScore) {
   shareFrom = current || 'menu';
   const r = lastResult;
   shareOpts = withScore && r && r.score > 0
-    ? { score: r.score, level: r.level, season: seasonLabel(), name: localStorage.getItem('scn_name') || '', ny }
+    ? { score: r.score, level: r.level, season: seasonLabel(r.endless), name: localStorage.getItem('scn_name') || '', ny }
     : { ny };
+  show('share');
+  await renderCard($('#shareCard'), shareOpts);
+}
+
+async function openGold() {
+  if (!legend) return;
+  sfx.unlock();
+  sfx.play('click');
+  shareFrom = current || 'menu';
+  const best = Object.keys(localStorage)
+    .filter((k) => /^scn_best_(xmas|ny)-/.test(k))
+    .reduce((m, k) => Math.max(m, Number(localStorage.getItem(k)) || 0), 0);
+  shareOpts = { gold: true, ny, name: localStorage.getItem('scn_name') || '', best, wave: Number(localStorage.getItem('scn_night_wave')) || 0 };
   show('share');
   await renderCard($('#shareCard'), shareOpts);
 }
@@ -296,6 +352,8 @@ async function copyLink() {
 
 $('#btnShare').addEventListener('click', () => openShare(true));
 $('#btnQr').addEventListener('click', () => openShare(false));
+$('#btnGold').addEventListener('click', openGold);
+$('#btnGoGold').addEventListener('click', openGold);
 $('#btnShareBack').addEventListener('click', () => { sfx.play('click'); show(shareFrom); });
 $('#btnCopy').addEventListener('click', copyLink);
 $('#btnShareImg').addEventListener('click', async () => {
@@ -321,7 +379,7 @@ $('#btnDownload').addEventListener('click', async () => {
   if (!blob) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = shareOpts.score != null ? `santa-claws-${shareOpts.score}.png` : 'santa-claws.png';
+  a.download = shareOpts.gold ? 'santa-claws-legend.png' : shareOpts.score != null ? `santa-claws-${shareOpts.score}.png` : 'santa-claws.png';
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -372,10 +430,13 @@ if ('serviceWorker' in navigator) {
 
 $('#btnAgain').addEventListener('click', () => {
   const r = lastResult;
-  startRun(r && r.practice ? r.startLevel : 0, !!(r && r.practice));
+  startRun(r && r.practice ? r.startLevel : 0, !!(r && r.practice), !!(r && r.endless));
 });
 $('#btnMenu').addEventListener('click', toMenu);
-$('#btnGoBoard').addEventListener('click', () => openBoard());
+$('#btnGoBoard').addEventListener('click', () => {
+  if (legend) boardMode = lastResult && lastResult.endless ? 'night' : 'story';
+  openBoard();
+});
 
 function toMenu() {
   sfx.playMusic('menu', ny);
@@ -389,11 +450,13 @@ function toMenu() {
 async function openBoard() {
   sfx.play('click');
   show('board');
-  $('#boardSeason').textContent = seasonLabel();
-  $$('#board .tab').forEach((b) => b.classList.toggle('active', b.dataset.scope === boardScope));
+  const night = boardMode === 'night';
+  $('#boardSeason').textContent = seasonLabel(night);
+  $$('#board .tab[data-scope]').forEach((b) => b.classList.toggle('active', b.dataset.scope === boardScope));
+  $$('#board .tab[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === boardMode));
   const list = $('#boardList');
   list.innerHTML = `<li class="muted">${t('loading')}</li>`;
-  const { rows, offline } = await api.leaderboard(season(), boardScope);
+  const { rows, offline } = await api.leaderboard(season(night), boardScope);
   $('#boardOffline').classList.toggle('hidden', !offline);
   list.innerHTML = '';
   if (!rows.length) {
@@ -407,15 +470,21 @@ async function openBoard() {
     li.innerHTML = '<span class="rk"></span><span class="nm"></span><span class="lv"></span><span class="sc"></span>';
     li.querySelector('.rk').textContent = medal;
     li.querySelector('.nm').textContent = r.name;
-    li.querySelector('.lv').textContent = t('levelShort', { n: r.level });
+    li.querySelector('.lv').textContent = night ? t('waveShort', { n: r.level }) : t('levelShort', { n: r.level });
     li.querySelector('.sc').textContent = fmt(r.score);
     list.appendChild(li);
   }
 }
 
-$$('#board .tab').forEach((b) =>
+$$('#board .tab[data-scope]').forEach((b) =>
   b.addEventListener('click', () => {
     boardScope = b.dataset.scope;
+    openBoard();
+  })
+);
+$$('#board .tab[data-mode]').forEach((b) =>
+  b.addEventListener('click', () => {
+    boardMode = b.dataset.mode;
     openBoard();
   })
 );
@@ -423,6 +492,7 @@ $$('#board .tab').forEach((b) =>
 // ---------------------------------------------------------------------------
 // Buttons
 $('#btnPlay').addEventListener('click', () => startRun(0, false));
+$('#btnNight').addEventListener('click', () => startRun(0, false, true));
 $('#btnLevels').addEventListener('click', () => { sfx.unlock(); sfx.play('click'); buildLevels(); show('levels'); });
 $('#btnHowto').addEventListener('click', () => { sfx.unlock(); sfx.play('click'); show('howto'); });
 $('#btnBoard').addEventListener('click', () => { sfx.unlock(); openBoard(); });
@@ -509,6 +579,9 @@ addEventListener('keydown', (e) => {
       e.preventDefault();
       if (!e.repeat) game.press();
     }
+  } else if (e.code === 'NumpadAdd') {
+    e.preventDefault();
+    game.toggleAssist();
   } else if (e.code === 'Escape' || e.code === 'KeyP') {
     if (current === null) pauseGame();
     else if (current === 'pause') resumeGame();
