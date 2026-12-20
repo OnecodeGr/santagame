@@ -230,9 +230,13 @@ export async function renderCard(canvas, opts = {}) {
   ctx.fillStyle = '#ffffff';
   ctx.font = F(800, 36);
   ctx.fillText(`${t('cardScan')} · santanight.onecode.win`, W / 2, 1212);
-  ctx.fillStyle = '#a9b2d6';
-  ctx.font = F(600, 28);
-  ctx.fillText(t('footer') + ' · onecode.gr', W / 2, 1318);
+  const footer = t('footer') + ' · onecode.gr';
+  const drawFooter = (y) => {
+    ctx.fillStyle = '#a9b2d6';
+    ctx.font = F(600, 28);
+    ctx.fillText(footer, W / 2, y);
+  };
+  if (!opts.gold) drawFooter(1318);
 
   if (opts.gold) {
     const fr = ctx.createLinearGradient(0, 0, W, H);
@@ -247,6 +251,12 @@ export async function renderCard(canvas, opts = {}) {
     ctx.lineWidth = 3;
     rrect(ctx, 42, 42, W - 84, H - 84, 26);
     ctx.stroke();
+    // The footer sits in a gap of the inner frame line (same colour as the rooftops behind it)
+    ctx.font = F(600, 28);
+    const fw = ctx.measureText(footer).width;
+    ctx.fillStyle = '#120f24';
+    ctx.fillRect(W / 2 - fw / 2 - 22, 1290, fw + 44, 30);
+    drawFooter(1312);
   }
   return canvas;
 }
