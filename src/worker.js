@@ -10,9 +10,11 @@
 // Seasons: xmas-YYYY, ny-YYYY (levels 1–18) and night-YYYY (Endless Night, legends only,
 // where "level" is the wave reached).
 //
-// Players listed in the `bots` table (automated runs) are kept off the normal boards and
-// shown on their own one (scope=bots). To move a player there:
-//   INSERT INTO bots (player_id, created_at, note) VALUES ('<player id>', <ms>, '<why>');
+// Automated runs are kept off the normal boards and shown on their own one (scope=bots):
+//   - every run of a player listed in the `bots` table. To move a player there:
+//       INSERT INTO bots (player_id, created_at, note) VALUES ('<player id>', <ms>, '<why>');
+//   - single runs the game flagged itself (scores.flag: scripted input, slow motion,
+//     pause-and-think). To move one run by hand: UPDATE scores SET flag = 'manual' WHERE id = <id>;
 
 const SEASON_RE = /^(xmas|ny|night)-20\d\d$/;
 const STORY_RE = /^(xmas|ny)-20\d\d$/;
@@ -21,6 +23,9 @@ const LEGEND_MIN_SECONDS = 300; // nobody clears 18 levels faster than this
 const PID_RE = /^[A-Za-z0-9-]{8,64}$/;
 const MAX_LEVEL = 18;
 const DAY = 86_400_000;
+const FLAGS = new Set(['input', 'slow', 'pauses']);
+// True for a row that belongs on the bots board.
+const BOT_ROW = `(flag IS NOT NULL OR player_id IN (SELECT player_id FROM bots))`;
 const ATHENS_OFFSET = 2 * 3_600_000; // EET (winter) — the season is Dec/Jan
 
 const BAD_WORDS = [
@@ -117,6 +122,7 @@ async function handleApi(request, env, url) {
 
     const name = cleanName(b.name);
     if (!name) return json({ error: 'name' }, 400);
+    const flag = FLAGS.has(b.flag) ? b.flag : null;
 
     const ip = request.headers.get('cf-connecting-ip') || '0.0.0.0';
     const ipHash = (await sha256(`${ip}.${secret}`)).slice(0, 20);
@@ -128,10 +134,10 @@ async function handleApi(request, env, url) {
 
     const ins = await env.DB
       .prepare(
-        `INSERT OR IGNORE INTO scores (run_id, player_id, name, score, level, season, ip_hash, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+        `INSERT OR IGNORE INTO scores (run_id, player_id, name, score, level, season, ip_hash, created_at, flag)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`
       )
-      .bind(runId, playerId, name, score, level, season, ipHash, now)
+      .bind(runId, playerId, name, score, level, season, ipHash, now, flag)
       .run();
     if (!ins.meta || ins.meta.changes === 0) return json({ error: 'duplicate' }, 409);
 
@@ -141,23 +147,23 @@ async function handleApi(request, env, url) {
       .bind(name, season, playerId)
       .run();
 
+    // The run is ranked on the board it lands on: bots among the bots, people among the people.
+    const bots = flag !== null || !!(await env.DB.prepare('SELECT 1 AS ok FROM bots WHERE player_id = ?1').bind(playerId).first());
+    const board = `${BOT_ROW} = ${bots ? 1 : 0}`;
     const bestRow = await env.DB
-      .prepare('SELECT MAX(score) AS best FROM scores WHERE season = ?1 AND player_id = ?2')
+      .prepare(`SELECT MAX(score) AS best FROM scores WHERE season = ?1 AND player_id = ?2 AND ${board}`)
       .bind(season, playerId)
       .first();
-    const best = bestRow ? bestRow.best : score;
-    // A bot is ranked among the bots, everyone else among the people.
+    const best = bestRow && bestRow.best != null ? bestRow.best : score;
     const above = await env.DB
       .prepare(
         `SELECT COUNT(*) AS c FROM (
-           SELECT MAX(score) AS m FROM scores
-           WHERE season = ?1 AND (player_id IN (SELECT player_id FROM bots)) = (?3 IN (SELECT player_id FROM bots))
-           GROUP BY player_id
+           SELECT MAX(score) AS m FROM scores WHERE season = ?1 AND ${board} GROUP BY player_id
          ) WHERE m > ?2`
       )
-      .bind(season, best, playerId)
+      .bind(season, best)
       .first();
-    return json({ rank: (above ? above.c : 0) + 1, best, name });
+    return json({ rank: (above ? above.c : 0) + 1, best, name, bots });
   }
 
   if (path === '/api/leaderboard' && request.method === 'GET') {
@@ -173,7 +179,7 @@ async function handleApi(request, env, url) {
       .prepare(
         `SELECT player_id, name, MAX(score) AS score, level FROM scores
          WHERE season = ?1 AND created_at >= ?2
-           AND player_id ${scope === 'bots' ? '' : 'NOT '}IN (SELECT player_id FROM bots)
+           AND ${BOT_ROW} = ${scope === 'bots' ? 1 : 0}
          GROUP BY player_id ORDER BY score DESC LIMIT 50`
       )
       .bind(season, since)

@@ -7,8 +7,10 @@ CREATE TABLE IF NOT EXISTS scores (
   level      INTEGER NOT NULL,
   season     TEXT    NOT NULL,
   ip_hash    TEXT,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  flag       TEXT    -- set when the run looked automated: it goes on the bots board
 );
+-- Existing databases: ALTER TABLE scores ADD COLUMN flag TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_scores_season_score ON scores (season, score DESC);
 CREATE INDEX IF NOT EXISTS idx_scores_season_player ON scores (season, player_id);
@@ -22,7 +24,7 @@ CREATE TABLE IF NOT EXISTS legends (
   source     TEXT    NOT NULL
 );
 
--- Players whose runs are automated (bots, LLM agents). Their scores stay in `scores`
+-- Players whose runs are all automated (bots, LLM agents). Their scores stay in `scores`
 -- but are left out of the normal leaderboards and shown on the bots board instead.
 CREATE TABLE IF NOT EXISTS bots (
   player_id  TEXT    PRIMARY KEY,
