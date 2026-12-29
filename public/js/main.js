@@ -26,8 +26,6 @@ let typed = '';
 const game = new Game($('#game'), sfx, { onLevelClear, onGameOver });
 game.setNewYear(ny);
 game.setLegend(legend);
-window.__game = game; // handy for debugging
-window.__sfx = sfx;
 
 // ---------------------------------------------------------------------------
 function isNyPeriod(d = new Date()) {
@@ -270,7 +268,7 @@ function onGameOver(res) {
   }
   $('#goScore').textContent = fmt(res.score);
   // Finishing all 18 levels in one ranked run makes you a Legend of the Shift.
-  const madeIt = res.won && !res.practice && !res.endless && !res.assisted && res.startLevel === 0 && res.level === LEVELS.length;
+  const madeIt = res.won && !res.practice && !res.endless && !res.assisted && !res.flag && res.startLevel === 0 && res.level === LEVELS.length;
   $('#goLegend').classList.toggle('hidden', !madeIt);
   if (madeIt) {
     if (runToken) api.claimLegend(season(), runToken);
@@ -278,7 +276,7 @@ function onGameOver(res) {
   }
   const bestKey = `scn_best_${season(res.endless)}`;
   const best = Number(localStorage.getItem(bestKey)) || 0;
-  const isBest = !res.practice && res.score > best;
+  const isBest = !res.practice && !res.flag && res.score > best;
   if (isBest) localStorage.setItem(bestKey, String(res.score));
   $('#goBest').classList.toggle('hidden', !isBest);
   const form = $('#submitForm');
@@ -307,7 +305,7 @@ $('#submitForm').addEventListener('submit', async (ev) => {
   localStorage.setItem('scn_name', name);
   $('#btnSubmit').disabled = true;
   msg.textContent = t('submitting');
-  const r = await api.submitScore({ name, score: lastResult.score, level: lastResult.level, season: season(lastResult.endless) }, runToken);
+  const r = await api.submitScore({ name, score: lastResult.score, level: lastResult.level, season: season(lastResult.endless), flag: lastResult.flag || undefined }, runToken);
   if (r.error) {
     msg.textContent = r.error === 'rate' ? t('rateError') : t('submitError');
     $('#btnSubmit').disabled = false;
@@ -315,7 +313,7 @@ $('#submitForm').addEventListener('submit', async (ev) => {
   }
   runToken = null;
   $('#submitForm').classList.add('hidden');
-  msg.textContent = '🏆 ' + t('submitted', { n: r.rank }) + (r.offline ? ` (${t('offline')})` : '');
+  msg.textContent = (r.bots ? '🤖 ' + t('submittedBots', { n: r.rank }) : '🏆 ' + t('submitted', { n: r.rank })) + (r.offline ? ` (${t('offline')})` : '');
 });
 
 // ---------------------------------------------------------------------------
@@ -573,8 +571,10 @@ $('#btnQuit').addEventListener('click', toMenu);
 // ---------------------------------------------------------------------------
 // Input
 const canvas = $('#game');
+// Only real input plays the game: events a script dispatches are not trusted.
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (!e.isTrusted) return game.untrustedInput();
   sfx.unlock();
   game.press();
 });
@@ -586,6 +586,10 @@ document.addEventListener('touchmove', (e) => { if (current === null) e.preventD
 const JUMP_KEYS = new Set(['Space', 'ArrowUp', 'KeyW', 'Enter']);
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
+  if (!e.isTrusted) {
+    if (JUMP_KEYS.has(e.code) && current === null) game.untrustedInput();
+    return;
+  }
   if (current === 'menu' && /^Key[A-Z]$/.test(e.code)) {
     typed = (typed + e.code.slice(3).toLowerCase()).slice(-7);
     if (typed === 'onecode') {

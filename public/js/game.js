@@ -246,7 +246,7 @@ export class Game {
   }
 
   newRun({ startLevel = 0, practice = false, endless = false } = {}) {
-    this.run = { score: 0, lives: endless ? MAX_LIVES : 3, practice, startLevel, maxLevel: startLevel, endless, assisted: this.assist };
+    this.run = { score: 0, lives: endless ? MAX_LIVES : 3, practice, startLevel, maxLevel: startLevel, endless, assisted: this.assist, wall: 0, lost: 0, pauses: 0, untrusted: 0 };
     if (endless) this.loadLevel(LEVELS.length - 1, nightDef());
     else this.loadLevel(startLevel);
     this.state = 'playing';
@@ -290,6 +290,7 @@ export class Game {
     if (this.state === 'playing' || this.state === 'clearing') {
       this.prevState = this.state;
       this.state = 'paused';
+      if (this.run) this.run.pauses++;
       return true;
     }
     return false;
@@ -298,6 +299,24 @@ export class Game {
   resume() {
     if (this.state === 'paused') this.state = this.prevState || 'playing';
     this.holding = false;
+  }
+
+  // Signs of an automated player: '' (none), 'input', 'slow' or 'pauses'. Such a run is
+  // still submitted, but the server puts it on the bots board.
+  // The frame loop caps a frame at 50 ms of game time, so a browser that draws only a few
+  // frames a second plays in slow motion; that and pause-and-think are how automated
+  // players get through. A slow phone loses a little time too, hence the generous limits.
+  suspect() {
+    const r = this.run;
+    if (r.untrusted > 0) return 'input';
+    if (r.lost > 15 && r.lost > r.wall * 0.3) return 'slow';
+    if (r.pauses > 12 + Math.floor(r.wall / 60)) return 'pauses';
+    return '';
+  }
+
+  // A press that a script dispatched rather than a finger or a key.
+  untrustedInput() {
+    if (this.run && this.state === 'playing') this.run.untrusted++;
   }
 
   result(won) {
@@ -309,6 +328,7 @@ export class Game {
       startLevel: this.run.startLevel,
       endless: !!this.run.endless,
       assisted: !!(this.run.assisted || this.assist),
+      flag: this.suspect(),
     };
   }
 
@@ -349,8 +369,13 @@ export class Game {
   frame = (now) => {
     let dt = (now - this.last) / 1000;
     this.last = now;
+    const real = Math.min(Math.max(dt, 0), 1);
     if (dt > 0.05) dt = 0.05;
     if (dt < 0) dt = 0;
+    if (this.state === 'playing' && this.run) {
+      this.run.wall += real;
+      this.run.lost += real - dt;
+    }
     this.time += dt;
     try {
       this.update(dt);
