@@ -21,3 +21,11 @@ CREATE TABLE IF NOT EXISTS legends (
   created_at INTEGER NOT NULL,
   source     TEXT    NOT NULL
 );
+
+-- Players whose runs are automated (bots, LLM agents). Their scores stay in `scores`
+-- but are left out of the normal leaderboards and shown on the bots board instead.
+CREATE TABLE IF NOT EXISTS bots (
+  player_id  TEXT    PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  note       TEXT
+);

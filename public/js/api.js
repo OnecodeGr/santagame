@@ -76,6 +76,7 @@ export async function leaderboard(season, scope) {
     const j = await r.json();
     return { rows: j.rows || [], offline: false };
   } catch {
+    if (scope === 'bots') return { rows: [], offline: true };
     const list = localLoad()[season] || [];
     const since = scope === 'today' ? new Date().setHours(0, 0, 0, 0) : 0;
     const rows = list.filter((x) => x.at >= since).map((x, i) => ({ rank: i + 1, name: x.name, score: x.score, level: x.level, me: true }));

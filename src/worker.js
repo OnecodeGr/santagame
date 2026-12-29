@@ -3,12 +3,16 @@
 //
 //   POST /api/run          -> { runId, ts, sig }   signed token issued when a run starts
 //   POST /api/score        -> { rank, best }       submit a finished run
-//   GET  /api/leaderboard  -> { rows: [...] }      ?season=xmas-2026&scope=all|today&pid=<player id>
+//   GET  /api/leaderboard  -> { rows: [...] }      ?season=xmas-2026&scope=all|today|bots&pid=<player id>
 //   GET  /api/legend       -> { legend }           ?pid=<player id>
 //   POST /api/legend       -> { legend }           claim legend status after finishing levels 1–18
 //
 // Seasons: xmas-YYYY, ny-YYYY (levels 1–18) and night-YYYY (Endless Night, legends only,
 // where "level" is the wave reached).
+//
+// Players listed in the `bots` table (automated runs) are kept off the normal boards and
+// shown on their own one (scope=bots). To move a player there:
+//   INSERT INTO bots (player_id, created_at, note) VALUES ('<player id>', <ms>, '<why>');
 
 const SEASON_RE = /^(xmas|ny|night)-20\d\d$/;
 const STORY_RE = /^(xmas|ny)-20\d\d$/;
@@ -142,11 +146,16 @@ async function handleApi(request, env, url) {
       .bind(season, playerId)
       .first();
     const best = bestRow ? bestRow.best : score;
+    // A bot is ranked among the bots, everyone else among the people.
     const above = await env.DB
       .prepare(
-        `SELECT COUNT(*) AS c FROM (SELECT MAX(score) AS m FROM scores WHERE season = ?1 GROUP BY player_id) WHERE m > ?2`
+        `SELECT COUNT(*) AS c FROM (
+           SELECT MAX(score) AS m FROM scores
+           WHERE season = ?1 AND (player_id IN (SELECT player_id FROM bots)) = (?3 IN (SELECT player_id FROM bots))
+           GROUP BY player_id
+         ) WHERE m > ?2`
       )
-      .bind(season, best)
+      .bind(season, best, playerId)
       .first();
     return json({ rank: (above ? above.c : 0) + 1, best, name });
   }
@@ -155,7 +164,8 @@ async function handleApi(request, env, url) {
     if (!env.DB) return json({ error: 'nodb' }, 503);
     const season = url.searchParams.get('season') || '';
     if (!SEASON_RE.test(season)) return json({ error: 'season' }, 400);
-    const scope = url.searchParams.get('scope') === 'today' ? 'today' : 'all';
+    const want = url.searchParams.get('scope');
+    const scope = want === 'today' || want === 'bots' ? want : 'all';
     const pid = url.searchParams.get('pid') || '';
     const now = Date.now();
     const since = scope === 'today' ? Math.floor((now + ATHENS_OFFSET) / DAY) * DAY - ATHENS_OFFSET : 0;
@@ -163,6 +173,7 @@ async function handleApi(request, env, url) {
       .prepare(
         `SELECT player_id, name, MAX(score) AS score, level FROM scores
          WHERE season = ?1 AND created_at >= ?2
+           AND player_id ${scope === 'bots' ? '' : 'NOT '}IN (SELECT player_id FROM bots)
          GROUP BY player_id ORDER BY score DESC LIMIT 50`
       )
       .bind(season, since)
